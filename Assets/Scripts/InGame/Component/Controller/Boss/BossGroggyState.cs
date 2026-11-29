@@ -35,6 +35,8 @@ namespace InGame.Component.Controller.Boss
             if (Controller.IsStaggered) return;
 
             StateMachine.ChangeState(_nextState);
+            //풀린 뒤 가만히 있지 않는다: 가까우면 물러나거나 카운터 (mori-kit)
+            Controller.Brain?.OnRecovered();
         }
         #endregion
     }

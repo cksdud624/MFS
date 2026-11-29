@@ -29,6 +29,10 @@ namespace InGame.Component
         private ObjectData _objectData;
         //공격 예고가 없을 때의 스프라이트 색 (Object 표의 Tint, 없으면 흰색). 예고가 끝나면 이 색으로 돌아간다
         private Color _baseColor = Color.white;
+        //공중 몸통(Fly)을 세로 속도로 고르는 중 마지막 프레임에 머문 시간(초)
+        private float _flyLastFrameTime;
+        //이번 모션의 재생 속도 (공중 점프 모션을 솟는 시간에 맞출 때. 다음 모션을 틀면 다시 정한다)
+        private float _playSpeed = 1f;
         #endregion
 
         #region Init
@@ -54,6 +58,8 @@ namespace InGame.Component
             _output = AnimationPlayableOutput.Create(_graph, "Animation", _animator);
 
             await LoadClips(objectData);
+            //상태들이 mori-kit 모션을 쓸지 고를 수 있게 어떤 클립이 있는지 알려준다
+            _objectContext.SetAnimationLookup((animType, variant) => _clips.ContainsKey(GetAssetName(animType, variant)));
 
             _graph.Play();
             Play(AnimationType.Idle);
@@ -66,6 +72,34 @@ namespace InGame.Component
         #endregion
 
         #region LifeCycle
+        //공중 몸통(Fly)은 시간이 아니라 세로 속도로 프레임을 고른다 (mori-kit hero-air)
+        private void LateUpdate()
+        {
+            //재생 속도 배율 (박 맞추기가 휘두르기를 아주 조금 늦출 때 × 이번 모션에 맞춘 속도). 공중 몸통은 아래에서 프레임을 직접 고른다
+            if (_current != AnimationType.Fly && _currentPlayable.IsValid())
+            {
+                double speed = _objectContext.AnimationSpeed * _playSpeed;
+                if (Math.Abs(_currentPlayable.GetSpeed() - speed) > 0.0001) _currentPlayable.SetSpeed(speed);
+            }
+            if (_current != AnimationType.Fly || !_currentPlayable.IsValid()) return;
+
+            var clip = _currentPlayable.GetAnimationClip();
+            int frameCount = Mathf.Max(1, Mathf.RoundToInt(clip.length / FlyFrameStep));
+            float velocityY = _objectContext.VelocityY;
+            int index = GetFlyFrameIndex(frameCount, velocityY);
+            _currentPlayable.SetSpeed(0);
+            _currentPlayable.SetTime((index + 0.5f) * FlyFrameStep);
+
+            //오래 떨어지면 긴 낙하 루프(Fall)로. Fall 클립이 없으면 마지막 프레임에 그대로 둔다
+            if (index >= frameCount - 1 && velocityY < FallAnimationSpeed && _clips.ContainsKey(GetAssetName(AnimationType.Fall, 0)))
+            {
+                _flyLastFrameTime += Time.deltaTime;
+                if (_flyLastFrameTime >= FallLoopDelay)
+                    _objectContext.SetAnimation(AnimationType.Fall);
+            }
+            else _flyLastFrameTime = 0f;
+        }
+
         private void OnDestroy()
         {
             if (_objectContext != null)
@@ -107,6 +141,8 @@ namespace InGame.Component
 
         public void Play(AnimationType animType, int variant = 0, Action notifyAnimationEnd = null)
         {
+            //이번 모션을 맞출 시간 (공중 점프 모션). 클립이 없어도 한 번 쓰고 지운다
+            float fitDuration = _objectContext.ConsumeAnimationFit();
             string assetName = GetAssetName(animType, variant);
             if (!_clips.TryGetValue(assetName, out var clip))
             {
@@ -126,19 +162,45 @@ namespace InGame.Component
             _animationEndCts?.Dispose();
             _animationEndCts = null;
 
+            //맞출 시간이 있으면 그 시간에 끝나게 빠르게 튼다 (원래보다 느리게는 틀지 않는다)
+            _playSpeed = fitDuration > 0f ? Mathf.Clamp(clip.length / fitDuration, 1f, AirJumpAnimationMaxSpeed) : 1f;
             if (!clip.isLooping && notifyAnimationEnd != null)
             {
                 _animationEndCts = new CancellationTokenSource();
-                WaitForAnimationEnd(clip.length, notifyAnimationEnd, _animationEndCts.Token).Forget();
+                //빨라진 만큼 끝났다는 알림도 빨리 온다 (박 맞추기 속도도 함께)
+                float playSpeed = Mathf.Max(0.05f, _playSpeed * _objectContext.AnimationSpeed);
+                WaitForAnimationEnd(clip.length / playSpeed, notifyAnimationEnd, _animationEndCts.Token).Forget();
             }
 
             _current = animType;
+            _flyLastFrameTime = 0f;
             _currentPlayable = AnimationClipPlayable.Create(_graph, clip);
+            _currentPlayable.SetSpeed(_playSpeed * _objectContext.AnimationSpeed);
             _output.SetSourcePlayable(_currentPlayable);
         }
         #endregion
 
         #region Private
+        /// <summary>
+        /// 공중 몸통 프레임 고르기 (mori-kit AirIndex). 오름 = 점프 초속 → 정점 사이를 앞쪽 프레임에, 낙하 = 정점 → 최대 낙하 속도 사이를 뒤쪽 프레임에, |세로 속도| ≤ FlyApexBand는 가운데(정점)
+        /// </summary>
+        private static int GetFlyFrameIndex(int frameCount, float velocityY)
+        {
+            if (frameCount <= 1) return 0;
+            int mid = (frameCount - 1) / 2;
+            if (Mathf.Abs(velocityY) <= FlyApexBand) return mid;
+            if (velocityY > 0f)
+            {
+                if (mid <= 0) return 0;
+                float rise = (JumpPower - velocityY) / Mathf.Max(0.0001f, JumpPower - FlyApexBand);
+                return Mathf.Clamp(Mathf.FloorToInt(Mathf.Clamp(rise, 0f, 0.9999f) * mid), 0, mid - 1);
+            }
+            int low = mid + 1, count = frameCount - low;
+            if (count <= 0) return frameCount - 1;
+            float fall = (-FlyApexBand - velocityY) / Mathf.Max(0.0001f, MaxFallSpeed - FlyApexBand);
+            return Mathf.Clamp(low + Mathf.FloorToInt(Mathf.Clamp(fall, 0f, 0.9999f) * count), low, frameCount - 1);
+        }
+
         /// <summary>이 오브젝트가 쓸 클립을 전부 미리 받아둔다</summary>
         private async UniTask LoadClips(ObjectData objectData)
         {
@@ -150,6 +212,10 @@ namespace InGame.Component
 
             //공격은 커맨드 단계마다 다른 클립을 쓰므로 테이블에 적힌 번호만큼 더 받아둔다.
             //테이블이 번호를 지정했는데 클립이 없으면 만들다 만 것이므로 에러로 알린다
+            //공격 뒤 준비 모션은 몇 번째 타였는지에 따라 따로 그린다 (mori-kit hero-ready-attack1~3). 없으면 받지 않는다
+            for (int variant = 1; variant <= ReadyAttackVariantCount; variant++)
+                loadTasks.Add(LoadClip(assetManager, GetAssetName(AnimationType.ReadyAttack, variant), logOnMissing: false));
+
             var animations = Global.Instance.TableManager.AttackCommandRecord.GetAnimations(objectData);
             if (animations != null)
             {

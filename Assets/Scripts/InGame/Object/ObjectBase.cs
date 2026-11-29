@@ -45,6 +45,8 @@ namespace InGame.Object
         public bool IsPlayer {get; protected set;}
         //Object 테이블 번호. 시나리오가 게임에 있는 대상을 넘겨받을 때 이 번호로 찾는다
         public long ObjectId => ObjectContext.ObjectData.Id;
+        //다른 오브젝트가 이 오브젝트의 상태를 볼 때 쓴다 (결투자가 플레이어의 빈틈을 본다)
+        public ObjectContext Context => ObjectContext;
         //진영. 생성할 때 스포너가 정한다
         public Team Team => ObjectContext.Team;
         //몸통 중심(콜라이더 중점). 원점은 발밑이라 카메라가 바라볼 곳처럼 몸을 가리킬 때는 이쪽을 쓴다
@@ -98,6 +100,9 @@ namespace InGame.Object
             hurtBoxObject.transform.SetParent(transform, false);
             HurtBox = hurtBoxObject.AddComponent<HurtBox>();
             HurtBox.Init(InGameContext, ObjectContext);
+
+            //mori-kit 연출(연출 카드 · 히트스톱 · 흔들림)을 이 오브젝트의 사건에 잇는다
+            gameObject.AddComponent<KitFxBridge>().Init(ObjectContext);
 
             ObjectContext.OnHpDepleted += HandleHpDepleted;
             ObjectContext.OnDeathEnd += HandleDeathEnd;

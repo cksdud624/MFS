@@ -71,7 +71,8 @@ namespace InGame
                 SetPosition(target);
                 return;
             }
-            Vector2 current = _camera.transform.position;
+            //흔들림으로 더해 둔 만큼 빼고 따라간다 (흔들림이 따라가기에 쌓이지 않게)
+            Vector2 current = (Vector2)_camera.transform.position - _appliedShake;
             SetPosition(Vector2.SmoothDamp(current, target, ref _followVelocity, CameraFollowSmoothTime));
         }
         #endregion
@@ -201,7 +202,14 @@ namespace InGame
         private Vector2 GetHalfView(float zoom)
             => GetHalfView(_camera.orthographic, _baseOrthographicSize, Mathf.Abs(_basePosition.z), _baseFieldOfView, _camera.aspect, zoom);
 
-        private void SetPosition(Vector2 position) => _camera.transform.position = new Vector3(position.x, position.y, _basePosition.z);
+        //타격감 흔들림(BattleFeel, mori-kit). 카메라 위치에 더해 둔 값
+        private Vector2 _appliedShake;
+        private void SetPosition(Vector2 position)
+        {
+            _appliedShake = InGame.Battle.BattleFeel.GetShakeOffset(_camera);
+            position += _appliedShake;
+            _camera.transform.position = new Vector3(position.x, position.y, _basePosition.z);
+        }
 
         private void ApplyZoom(float zoom)
         {

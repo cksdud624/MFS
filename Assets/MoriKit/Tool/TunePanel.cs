@@ -80,7 +80,7 @@ namespace Mori.Client
                 if (pc.Platform) AddPat(g, sec, k + "Thick", "두께(U)", "", () => pc.Thick, v => pc.Thick = v, 0, 1 * FightUnit.S, true);
             }
             // 결투자 패턴(기본 세트 + 추격 · 빈틈 찌르기 · 밀쳐내기): 지금 값을 기본값으로 잡는다(불러온 저장값보다 먼저)
-            foreach (var p in Pattern.BASIC.Concat(new[] { Pattern.PUNISH, Pattern.JAB, Pattern.SHOVE }))
+            foreach (var p in Pattern.BASIC.Concat(new[] { Pattern.PUNISH, Pattern.JAB, Pattern.SHOVE }).Concat(Pattern.BOSS1))
             {
                 var pp = p;
                 string g = PAT_CAT + "/" + p.Name, k = "pat." + p.Id + ".";
@@ -410,6 +410,8 @@ namespace Mori.Client
         int typing;
         /// <summary>맵 패턴 탭의 ‘지금 시전’ 버튼(결투 중일 때만 동작).</summary>
         public Action<MapKind> OnForceMap;
+        /// <summary>지금 미리보기 결투(메인 보스 표 ‘지금 해 보기’ 용). 없으면 null.</summary>
+        public Func<Duel> CurrentDuel;
 
         public bool IsOpen => el.style.display == DisplayStyle.Flex;
         /// <summary>입력 칸에 글자를 넣는 중이거나 바꿀 키를 기다리는 중(이때는 결투 키 · Esc 를 막는다).</summary>
@@ -590,7 +592,10 @@ namespace Mori.Client
             if (g == FILES_TAB) { FilesRows(); TextGuard.Schedule(el); return; }
             if (CatOf(g) == "결투장 · 맵 패턴") MapButtons(TabOf(g));
             if (CatOf(g) == TuneStore.PAT_CAT)
+            {
                 list.contentContainer.Add(Lbl("‘이 패턴만’ 묶음의 −1 = 공통값을 그대로 씀. 0 이상을 넣으면 이 패턴에서만 그 값으로 바뀌어요(공통값 자리는 항목 설명에 적혀 있어요).", "tp-note"));
+                MainRows(TabOf(g));
+            }
             // 묶음(Section)마다 테두리 상자: 제목 · 무엇에 작용하는지 · 항목들
             foreach (var sec in TuneStore.Items.Where(x => x.Group == g).GroupBy(x => x.Section))
             {
@@ -710,6 +715,70 @@ namespace Mori.Client
             box.Add(Lbl(title, "tp-sec-t"));
             if (!string.IsNullOrEmpty(desc)) box.Add(Lbl(desc, "tp-sec-d"));
             return box;
+        }
+
+        // ── 메인(MFS) 보스 표 ── 패턴 탭마다: 이 패턴이 메인 명령으로 어떻게 되는지 + 표 만들기(메인 폴더엔 안 씀)
+        const string PREF_BPM = "MoriKit.BossBpm";
+        static double BossBpm { get => PlayerPrefs.GetFloat(PREF_BPM, 170f); set => PlayerPrefs.SetFloat(PREF_BPM, (float)Math.Max(40, Math.Min(300, value))); }
+
+        void MainRows(string tab)
+        {
+            var T = TuneStore.Current;
+            var pat = BossExport.Source(true).FirstOrDefault(p => p.Name == tab);
+            // 지금 결투자를 움직이는 표 + 메인 패턴 바로 해 보기
+            var d = CurrentDuel?.Invoke();
+            int mode = (int)Math.Round(T.BossScriptMode);
+            var run = Section("결투자를 움직이는 표", $"실행 방식 {mode} = {BossScriptFiles.ModeName(mode)} · 바꾸려면 ‘결투자 › 패턴 진행 › 메인(MFS) 보스 표’ (다음 판부터)" + (string.IsNullOrEmpty(BossScriptFiles.Last) ? "" : "\n지금: " + BossScriptFiles.Last));
+            if (d != null && d.ScriptOn)
+            {
+                VisualElement row = null;
+                int n = 0;
+                foreach (var sp in d.Script.Patterns)
+                {
+                    if (n++ % 3 == 0) { row = new VisualElement(); row.AddToClassList("tp-foot"); run.Add(row); }
+                    long id = sp.Id; string nm = sp.Name;
+                    Btn(row, nm, false, () => { var dd = CurrentDuel?.Invoke(); if (dd == null || !dd.ScriptOn) { Status("결투 중에만 · 결투자 공격이 켜져 있어야 해요."); return; } dd.ScriptForce(id); Status($"‘{nm}’ 지금 시작 — 첫 명령이 Sync 면 다음 마디에 시작해요."); });
+                }
+            }
+            var box = Section("메인(MFS) 보스 명령으로 보면", "이 패턴을 메인 BossCommand 표의 줄로 바꾼 모습 · ★ = 메인에 아직 없는 새 명령(프로그래머님께 요청할 것) · 박은 아래 BPM 으로 초로 바꿔요");
+            Label prev = null;
+            if (pat != null) { prev = Lbl(BossExport.Describe(pat, T, BossBpm), "tp-sec-d"); prev.style.whiteSpace = WhiteSpace.Normal; box.Add(prev); }
+            var br = new VisualElement(); br.AddToClassList("tp-foot"); box.Add(br);
+            var bl = Lbl($"{BossBpm:0} BPM", "tp-sec-t"); bl.style.minWidth = 84;
+            br.Add(bl);
+            void Bump(double delta)
+            {
+                BossBpm = BossBpm + delta;
+                bl.text = $"{BossBpm:0} BPM";
+                if (prev != null && pat != null) prev.text = BossExport.Describe(pat, TuneStore.Current, BossBpm);
+            }
+            Btn(br, "−10", false, () => Bump(-10));
+            Btn(br, "−1", false, () => Bump(-1));
+            Btn(br, "+1", false, () => Bump(1));
+            Btn(br, "+10", false, () => Bump(10));
+            var er = new VisualElement(); er.AddToClassList("tp-foot"); box.Add(er);
+            Btn(er, "보스 표 만들기(복사)", true, () => Status(MakeBossTables()));
+            Btn(er, "폴더 열기", false, () => { Directory.CreateDirectory(BossDir); KitBackup.Open(BossDir); });
+        }
+
+        static string BossDir => Path.Combine(KitBackup.Dir, "보스표");
+
+        /// <summary>기본 패턴 8종을 메인 표 4개로 — 킷 백업 폴더/보스표 에 파일 + 클립보드. 메인 폴더에는 아무것도 쓰지 않는다.</summary>
+        static string MakeBossTables()
+        {
+            try
+            {
+                var r = BossExport.Build(TuneStore.Current, new BossExport.Options { Bpm = BossBpm });
+                Directory.CreateDirectory(BossDir);
+                File.WriteAllText(Path.Combine(BossDir, "BossPattern.tsv"), r.BossPattern, new UTF8Encoding(false));
+                File.WriteAllText(Path.Combine(BossDir, "BossCommand.tsv"), r.BossCommand, new UTF8Encoding(false));
+                File.WriteAllText(Path.Combine(BossDir, "AttackCommand-1004.tsv"), r.AttackCommand, new UTF8Encoding(false));
+                File.WriteAllText(Path.Combine(BossDir, "AttackHitBox-1004.tsv"), r.AttackHitBox, new UTF8Encoding(false));
+                string clip = "";
+                try { GUIUtility.systemCopyBuffer = r.All; } catch (Exception e) { clip = " · 클립보드 실패: " + e.Message; }
+                return $"패턴 {r.Patterns}개 · 명령 {r.Commands}줄(새 명령 {r.NewCommands}줄) · {BossBpm:0} BPM → {BossDir}{clip} — 메인 폴더에는 쓰지 않았어요.";
+            }
+            catch (Exception e) { return "만들지 못했어요: " + e.Message; }
         }
 
         /// <summary>맵 패턴 탭의 ‘지금 시전’(결투 중에만): 공통 탭 = 넷 다, 각 맵 패턴 탭 = 그것 하나.</summary>
@@ -915,6 +984,11 @@ namespace Mori.Client
                 try { string d = KitBackup.All(out int n); Status($"전체 백업: 파일 {n}개 → {d}(전체 백업은 최근 5개)"); }
                 catch (Exception e) { Status("전체 백업 실패: " + e.Message); }
             });
+
+            var mc = Section("메인(MFS) 애니메이션으로 내보내기", $"킷 도트를 메인이 읽는 그대로: 스프라이트(Assets/Art/Sprite/MoriKit · 도트 그대로 · 발밑 가운데 · PPU {MainClipExport.MainPpu:0.##}) + 클립(Assets/AddressableAssets/Animation/1001 · 1004 의 Idle · Move · Jump · Fly · Attack1~3 · Damage · Death). 컷마다 다른 길이 그대로 · 마지막 컷 길이 유지. 있던 클립은 같은 파일을 고쳐 써서 연결이 그대로고, 고치기 전 원본은 킷 백업/메인클립 에 남아요. 메인 칸이 없는 그림(카운터 · 대쉬 …)은 Animation/(번호)/Kit/ 에.");
+            var mr = new VisualElement(); mr.AddToClassList("tp-foot"); mc.Add(mr);
+            Btn(mr, "메인 클립 내보내기", true, () => Dialog.Confirm("메인 클립 내보내기", "메인 Animation 폴더의 1001(플레이어) · 1004(결투자) 클립을 킷 그림으로 바꿔 써요(원본은 백업). 진행할까요?", "내보내기", false, () => Status(Try(MainClipExport.Export))));
+            Btn(mr, "백업 열기", false, () => { var d = System.IO.Path.Combine(KitBackup.Dir, "메인클립"); System.IO.Directory.CreateDirectory(d); KitBackup.Open(d); });
 
             var ex = Section("MFS 로 내보내기(킷을 빼기 전에)", KitExport.Locked ? "지금은 잠겨 있어요 — 메인(MFS) 형식(.anim 클립 · 이펙트 프리팹)으로 바꾸는 중이라, 눌러도 메인 폴더에 아무것도 쓰지 않아요." : "게임이 쓸 것만 킷 밖으로. 그림 = 컷마다 스프라이트 PNG(PPU = 그림 크기 탭의 1U px · 도트 그대로 · 발밑 가운데) + 컷 길이 json. 연출 카드 = StreamingAssets/fx-cards(게임의 MoriFxPlayer 가 읽는 곳). 게임 쪽 파일은 덮어써요(연결 유지).");
             var gl = Lbl("그림 → " + KitExport.GameDir + "/Sprites", "tp-spec");

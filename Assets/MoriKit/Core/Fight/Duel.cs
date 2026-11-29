@@ -15,7 +15,7 @@ namespace Mori.Core.Fight
     }
 
     /// <summary>패턴의 한 타격. Beat = 패턴 시작(마디 첫 박)부터 몇 박 뒤. Reach · Lunge 는 결투자 사거리 · 돌진 배율이 곱해진다.</summary>
-    public sealed class PatStep
+    public sealed partial class PatStep
     {
         public double Beat, Reach = 2.2 * FightUnit.S, Lunge = 0.8 * FightUnit.S, Damage = 10, Height = 1.9 * FightUnit.S, Speed = 10 * FightUnit.S;
         public HitKind Kind = HitKind.Melee;
@@ -26,7 +26,7 @@ namespace Mori.Core.Fight
     /// 결투자 패턴(기본 세트). 마디 첫 박에 시작해 박에 맞춰 친다. 첫 타격은 2박 뒤 — 읽고 판단할 시간.
     /// 근접 패턴의 거리(MinD · MaxD · Pref)는 결투자 사거리 배율이 곱해진다. 원거리(탄 · 돌진 · 내려찍기)는 그대로.
     /// </summary>
-    public sealed class Pattern
+    public sealed partial class Pattern
     {
         public string Id, Name, Hint;
         public double MinD, MaxD, Pref, Weight = 1;
@@ -102,7 +102,7 @@ namespace Mori.Core.Fight
     /// 맵 패턴 하나의 위험물. 미사일 = 유도 탄(카운터로 무효화 가능), 기둥 · 레이저 · 장벽 = 환경 공격(카운터 불가 — 무빙 · 점프 · 대쉬 무적으로 피함).
     /// ArmT = 실제로 때리는 시각(박), 그 전은 예고. Half · HalfH = 가로 · 세로 반폭(레이저는 Y = 띠 가운데).
     /// </summary>
-    public sealed class Hazard
+    public sealed partial class Hazard
     {
         public MapKind Kind;
         public double X, Y, Vx, Vy, Half, HalfH, SpawnT, ArmT, EndT, Life, HomeT;
@@ -198,7 +198,7 @@ namespace Mori.Core.Fight
     ///  · 연타 대응: 짧은 시간에 여러 대 맞으면 결투자가 카운터(반 박 뒤)나 밀쳐내기(다음 박).
     ///  · 박에 맞춘 행동 = 그루브 상승 → 데미지 · 카운터 충전 가속. 박에 맞춘 공격 · 카운터는 추가 데미지.
     /// </summary>
-    public sealed class Duel
+    public sealed partial class Duel
     {
         public readonly FightTune T;
         public readonly Arena Map;
@@ -280,7 +280,7 @@ namespace Mori.Core.Fight
             E.CtrStack = T.EnemyCtrCapI;
             P.Ult = Math.Min(T.UltMax, Math.Max(0, T.UltStartGauge));
             PlayerHp = MaxPlayerHp = Math.Max(1, (int)Math.Round(T.PlayerHp));
-            Library = Pattern.BASIC;
+            Library = LibraryFor(T);                    // 패턴 세트(튜닝): 기본 · 보스 1장 · 둘 다
             rng = (ulong)(uint)seed * 2654435761UL + 0x7F4A7C15UL;
             // 마디별 세기(차트 노트 밀도) — 패턴 고르기에만 쓴다(조용한 마디 = 견제, 큰 마디 = 연타)
             int bars = chart == null ? 64 : Math.Max(1, (int)Math.Ceiling((chart.Length - Offset) / chart.Bar));
@@ -494,6 +494,7 @@ namespace Mori.Core.Fight
             TickEnemy(dt, t);
             TickShots(dt);
             TickHazards(dt, t);
+            TickTerrain(dt, t);                                 // 보스 맵 패턴: 솟는 바닥 · 천장(DuelMap.cs)
             if (aiCd > 0) aiCd -= dt;
             // 카운터가 아무것도 받지 못하고 끝남 = 헛친 틈
             if (wasInCounter && !P.InCounter && !P.Disabled && !ctrConnected) NoteWhiff(t, true);
@@ -560,15 +561,16 @@ namespace Mori.Core.Fight
                 // 마디 첫 박 근처에서만 시작(경직이 마디 중간에 풀리면 다음 마디까지 기다렸다가 박자에 합류 = 그동안이 공격 기회)
                 if (e.Cur == null && !e.InCounter && pendingReact < 0 && t >= Offset && bt - bar * (double)BeatsPerBar < T.PatternStartWindow)
                 {
-                    if (MapDue(bar)) StartMap(bar); else PickPattern(bar);
+                    if (MapDue(bar)) StartMap(bar); else if (!ScriptOn) PickPattern(bar);      // 메인 표 모드는 ScriptTick 이 고른다
                 }
             }
             if (CurMap != MapKind.None) { TickMap(dt, t); return; }
-            bool leaping = e.Cur != null && e.Cur.Leap && !e.Grounded;
-            if (e.Cur != null) RunPattern(dt, t, bt);
+            bool leaping = e.Cur != null && (e.Cur.Leap || (e.Cur.Air && !airDone)) && !e.Grounded;
+            if (ScriptOn) ScriptTick(dt, t, bt);                                  // 메인(MFS) 보스 표대로(DuelScript.cs)
+            else if (e.Cur != null) RunPattern(dt, t, bt);
             else if (!e.InCounter) { if (T.EnemyMoveMode >= 0.5) IdleNatural(dt, t, bt); else Idle(dt, t, bt); }
             if (e.StepT > 0) { e.StepT -= dt; MoveEnemy(dt, e.StepVx); }
-            if (!(leaping && e.Cur != null && e.Cur.Leap)) e.Settle(dt);
+            if (!(leaping && e.Cur != null && (e.Cur.Leap || (e.Cur.Air && !airDone)))) e.Settle(dt);
         }
 
         void Face() { E.Facing = P.X < E.X ? -1 : 1; }
@@ -600,6 +602,7 @@ namespace Mori.Core.Fight
             if (restBars > 0) { restBars--; return; }
             double en = Energy(bar);
             double restP = T.EnemyRest * (Phase == 0 ? 1 : Phase == 1 ? T.EnemyRestPhase2 : T.EnemyRestPhase3) * RestMul;
+            if (T.PatternSet >= 0.5) restP *= Math.Max(0, T.BossRestMul);          // 보스 1장: 쉬는 마디 덜
             if (Rnd() < restP) return;
             double dist = Math.Abs(P.X - E.X);
             var cand = new List<(Pattern p, double w)>();
@@ -607,6 +610,7 @@ namespace Mori.Core.Fight
             {
                 double rm = ReachMulOf(p);
                 if (p.MinPhase > Phase) continue;
+                if (!BossPickOk(p)) continue;                                                   // 좁히기 중복 방지(DuelMap.cs)
                 double minD = p.Far ? p.MinD : p.MinD * rm, maxD = p.Far ? p.MaxD : p.MaxD * rm + T.MeleeMaxExtra;
                 if (dist < minD || dist > maxD) continue;
                 if (p.Counter && !E.CounterReady) continue;
@@ -633,15 +637,18 @@ namespace Mori.Core.Fight
             stepHit.Clear();
             active.Clear();
             Face();
-            if (p.Leap) { e.LeapFromX = e.X; e.LeapToX = P.X; }
-            bool disguise = p.Counter && Disguised;
-            Ev(DuelEv.PatternStart, e.X, e.Y + 2.4 * FightUnit.S, 0, disguise ? 1 : 0, disguise ? Pattern.BASIC[0].Name : p.Name);
+            if (p.Leap) { e.LeapFromX = e.X; e.LeapToX = p.Lane ? LaneX(P.X) : P.X; }
+            airDiving = false; airDone = false;
+            bool disguise = DisguisedFor(p);
+            Ev(DuelEv.PatternStart, e.X, e.Y + 2.4 * FightUnit.S, 0, disguise ? 1 : 0, disguise ? (p.Fake ? FakeName() : Pattern.BASIC[0].Name) : p.Name);
         }
 
         void EndPattern()
         {
+            var ended = E.Cur;
             E.Cur = null;
             E.ChargeLeft = 0;
+            if (BossChain(ended)) return;                       // 보스 1장: 쉬지 않고 다음 패턴으로 이어 씀(DuelBoss.cs)
             restBars = Rnd() < (Phase == 0 ? T.RestAfter1 : Phase == 1 ? T.RestAfter2 : T.RestAfter3) * RestMul ? 1 : 0;   // 패턴 뒤 숨 쉴 마디
         }
 
@@ -657,7 +664,7 @@ namespace Mori.Core.Fight
                 Face();
                 if (rel < T.CounterStanceBeats - ApproachStopOf(p)) Approach(dt, p.Pref * rm, O(p.ApproachMul, T.CounterApproachMul));
                 // 위장: 처음엔 보통 베기처럼 보이다가 반격 자세 직전에만 진짜 신호(방패 번쩍임 · 금속음)
-                if (Disguised && rel >= T.CounterStanceBeats - T.CounterTellBeats && !e.DoneSteps.Contains(-2))
+                if (DisguisedFor(p) && rel >= T.CounterStanceBeats - T.CounterTellBeats && !e.DoneSteps.Contains(-2))
                 {
                     e.DoneSteps.Add(-2);
                     Ev(DuelEv.CounterTell, e.X, e.Y + 2.4 * FightUnit.S, 0, 0, "카운터!");
@@ -671,12 +678,13 @@ namespace Mori.Core.Fight
                 return;
             }
             double firstHit = p.Steps.Count > 0 ? p.Steps.Min(s => s.Beat) : 1;
-            if (rel < firstHit - ApproachStopOf(p))
+            if (p.Air) AirMove(dt, t);                          // 공중 패턴: 떠서 따라다니다 내려찍기(DuelBoss.cs)
+            if (rel < firstHit - ApproachStopOf(p) && !p.Air)
             {
                 if (p.Leap)
                 {
                     // 1박에 목표를 정하고 첫 타격 박에 착지하는 포물선
-                    if (rel < firstHit - LeapBeatsOf(p)) { e.LeapToX = P.X; e.LeapToY = Map.SupportBelow(P.X, P.Y + 0.1 * FightUnit.S, E.Half); e.LeapFromX = e.X; return; }
+                    if (rel < firstHit - LeapBeatsOf(p)) { e.LeapToX = p.Lane ? LaneX(P.X) : P.X; e.LeapToY = Map.SupportBelow(P.X, P.Y + 0.1 * FightUnit.S, E.Half); e.LeapFromX = e.X; return; }
                     LeapArc(rel, firstHit);
                     return;
                 }
@@ -688,7 +696,7 @@ namespace Mori.Core.Fight
             for (int i = 0; i < p.Steps.Count; i++)
             {
                 var s = p.Steps[i];
-                if (rel < s.Beat || e.DoneSteps.Contains(i)) continue;
+                if (rel < s.Beat - s.Lead || e.DoneSteps.Contains(i)) continue;      // Lead = 그만큼 먼저 시작(폭격 예고 · 강하)
                 e.DoneSteps.Add(i);
                 FireStep(i, s);
                 if (e.Cur == null) return;          // 카운터당해 끊김
@@ -727,6 +735,7 @@ namespace Mori.Core.Fight
             var e = E;
             double lb = FightTune.Pos(LeapBeatsOf(e.Cur));
             double k = Math.Max(0, Math.Min(1, (rel - (firstHit - lb)) / lb));
+            if (e.Cur != null && e.Cur.Home && k < 0.7) { double hx = Math.Max(e.LeapFromX - LeapMax, Math.Min(e.LeapFromX + LeapMax, P.X)); e.LeapToY = LandY(hx, P.Y); e.LeapToX = LandX(hx, e.LeapToY); }     // 보스 1장: 체공 중에도 플레이어 쪽으로(DuelBoss.cs)
             e.X = e.LeapFromX + (e.LeapToX - e.LeapFromX) * k;
             e.Y = e.LeapToY * k + Math.Sin(k * Math.PI) * O(e.Cur?.LeapHeight ?? -1, T.LeapHeight);
             e.Grounded = false; e.Vy = 0;
@@ -744,6 +753,7 @@ namespace Mori.Core.Fight
             var e = E;
             var cp = e.Cur;
             double rm = ReachMulOf(cp);
+            if (s.Do != StepDo.Hit && FireBossStep(i, s)) return;                     // 유도탄 · 폭격 · 내려찍기(DuelBoss.cs)
             switch (s.Kind)
             {
                 case HitKind.Projectile:
@@ -760,9 +770,11 @@ namespace Mori.Core.Fight
                 }
                 case HitKind.Charge:
                     Face();
-                    e.ChargeLeft = s.Reach;
+                    e.ChargeLeft = s.StopShort > 0 ? Math.Min(s.Reach, Math.Max(0, Math.Abs(P.X - e.X) - s.StopShort)) : s.Reach;     // 플레이어 앞에서 멈추는 돌진(최대 Reach)
                     e.ChargeStep = s;
                     e.ChargeSpeed = s.Speed;
+                    if (s.Fit && cp != null && i >= 0 && i + 1 < cp.Steps.Count)                                   // 다음 타격 박에 딱 도착
+                        e.ChargeSpeed = Math.Max(1e-3, e.ChargeLeft / Math.Max(0.05, (cp.Steps[i + 1].Beat - s.Beat) * Beat));
                     break;
                 default:
                 {
@@ -772,7 +784,7 @@ namespace Mori.Core.Fight
                     if (s.Lunge > 0) e.X = Map.MoveX(e.X, e.Y, e.Facing * s.Lunge * LungeMulOf(cp), E.Half, E.Height, out _);
                     double reach = s.Reach * rm;
                     Box b;
-                    if (leap) b = new Box(e.X - reach, e.X + reach, e.Y, e.Y + s.Height);
+                    if (leap || s.Around) b = new Box(e.X - reach, e.X + reach, e.Y, e.Y + s.Height);
                     else
                     {
                         double y0 = e.Y + (s.Kind == HitKind.Low ? 0 : BoxBottomOf(cp));
@@ -1551,6 +1563,7 @@ namespace Mori.Core.Fight
                 {
                     case MapKind.Missiles:
                     {
+                        if (h.Stuck) { h.Life -= dt; if (h.Life <= 0) h.Dead = true; break; }      // 박혀 있음(보스 유도탄)
                         if (h.HomeT > 0)
                         {
                             h.HomeT -= dt;
@@ -1558,25 +1571,30 @@ namespace Mori.Core.Fight
                             double d = want - cur;
                             while (d > Math.PI) d -= 2 * Math.PI;
                             while (d < -Math.PI) d += 2 * Math.PI;
-                            double turn = Math.Max(-T.MisTurn * dt, Math.Min(T.MisTurn * dt, d));
+                            double mt = T.MisTurn * (h.TurnMul > 0 ? h.TurnMul : 1);                 // 보스 유도탄은 더 잘 꺾임
+                            double turn = Math.Max(-mt * dt, Math.Min(mt * dt, d));
                             double sp = Math.Sqrt(h.Vx * h.Vx + h.Vy * h.Vy);
                             h.Vx = Math.Cos(cur + turn) * sp; h.Vy = Math.Sin(cur + turn) * sp;
                         }
                         h.X += h.Vx * dt; h.Y += h.Vy * dt; h.Life -= dt;
                         var mb = new Box(h.X - h.Half, h.X + h.Half, h.Y - h.HalfH, h.Y + h.HalfH);
-                        if (h.Life <= 0 || Math.Abs(h.X) > Map.HalfW || h.Y < 0 || h.Y > Map.Ceil + 2 * FightUnit.S) { h.Dead = true; break; }
-                        foreach (var w in Map.Solids) if (w.Overlaps(mb)) { h.Dead = true; Ev(DuelEv.MapStrike, h.X, h.Y, (int)h.Kind); }
-                        if (h.Dead || P.EventLock || !mb.Overlaps(P.Hurtbox)) break;
+                        bool outside = Math.Abs(h.X) > Map.HalfW || h.Y < 0 || h.Y > (h.Stick > 0 ? Map.Ceil : Map.Ceil + 2 * FightUnit.S);
+                        if (h.Stick > 0 && h.Life > 0 && outside) { StickHazard(h); break; }                   // 바닥 · 벽 · 천장에 박힘
+                        if (h.Life <= 0 || outside) { h.Dead = true; break; }
+                        foreach (var w in Map.Solids) if (w.Overlaps(mb)) { if (h.Stick > 0) { StickHazard(h); break; } h.Dead = true; Ev(DuelEv.MapStrike, h.X, h.Y, (int)h.Kind); }
+                        if (h.Dead || h.Stuck || h.Hit || P.EventLock || !mb.Overlaps(P.Hurtbox)) break;
+                        if (P.InCounter && h.Block) { h.Hit = true; ctrConnected = true; Ev(DuelEv.Nullified, h.X, h.Y, 0, 0, "막힘"); break; }   // 배리어에 막히기만(없어지지 않음)
                         if (P.InCounter) { h.Dead = true; ctrConnected = true; Ev(DuelEv.Nullified, h.X, h.Y, 0, 0, "무효화"); break; }
                         if (P.Invuln || P.Knocked || P.Bouncing) break;
                         h.Dead = true;
-                        HurtPlayer(MapDmg, "계속 움직이기!");
+                        HurtPlayer(h.Dmg > 0 ? h.Dmg : MapDmg, "계속 움직이기!");
                         break;
                     }
                     case MapKind.Columns:
                     case MapKind.Lasers:
                     {
-                        if (t >= h.ArmT && !h.Struck) { h.Struck = true; Ev(DuelEv.MapStrike, h.X, h.Kind == MapKind.Columns ? 0 : h.Y, (int)h.Kind); }
+                        if (h.Spike) { TickSpike(h, t); break; }                                   // 찌르는 데미지 기둥(보스 1장 · DuelMap.cs)
+                        if (t >= h.ArmT && !h.Struck) { h.Struck = true; Ev(DuelEv.MapStrike, h.X, h.Kind == MapKind.Columns ? 0 : h.Y, (int)h.Kind, h.Off ? 1 : 0); }
                         if (t >= h.ArmT && t <= h.EndT && !h.Hit) HazardHit(h, new Box(h.X - h.Half, h.X + h.Half, h.Y - h.HalfH, h.Y + h.HalfH), h.Kind == MapKind.Columns ? "옆으로!" : h.Dir == 0 ? "점프!" : "바닥에!");
                         if (t > h.EndT + 0.25) h.Dead = true;
                         break;
@@ -1586,7 +1604,9 @@ namespace Mori.Core.Fight
                         if (t < h.ArmT) break;
                         if (!h.Struck) { h.Struck = true; Ev(DuelEv.MapStrike, h.X, 0, (int)h.Kind); }
                         h.X += h.Vx * dt;
-                        if (!h.Hit) HazardHit(h, new Box(h.X - h.Half, h.X + h.Half, 0, h.HalfH), "점프로 넘기!");
+                        var wb = WallBox(h, t);                                                     // 천장에서 내려온 기둥 · 던진 맵 · 솟아나는 기둥(DuelMap.cs)
+                        if (!h.Hit && TryBreak(h, wb)) break;
+                        if (!h.Hit) HazardHit(h, wb, h.Top ? "아래로!" : h.Break ? "닿기 직전 카운터로 부수기!" : "점프로 넘기!");
                         if (Math.Abs(h.X) > Map.HalfW + 1 * FightUnit.S) h.Dead = true;
                         break;
                     }
@@ -1601,7 +1621,7 @@ namespace Mori.Core.Fight
             if (P.EventLock || !b.Overlaps(P.Hurtbox)) return;
             if (P.Invuln || P.Knocked || P.Bouncing) return;
             h.Hit = true;
-            HurtPlayer(MapDmg, tip);
+            HurtPlayer(h.Dmg > 0 ? h.Dmg : MapDmg, tip);
         }
 
         // ───────── 플레이어 공격 ─────────
@@ -1661,6 +1681,7 @@ namespace Mori.Core.Fight
             if (E.KO || E.Disabled) return false;
             if (E.InCounter) { counter = true; beatsLeft = E.CtrAtkT > 0 ? E.CtrAtkT / Beat : 0; return true; }
             if (pendingReact >= 0) { counter = true; beatsLeft = Math.Max(0, BeatOf(pendingReact) - BeatOf(SongT)); return true; }
+            if (ScriptCounterTell(out double sb)) { counter = true; beatsLeft = sb; return true; }
             var p = E.Cur;
             if (p == null) return false;
             double rel = BeatOf(SongT) - E.CurStart;
@@ -1668,7 +1689,7 @@ namespace Mori.Core.Fight
             {
                 if (E.DoneSteps.Contains(-1)) return false;
                 // 위장 중엔 보통 베기처럼(반격 자세 시점이 ‘타격’ 인 척), 신호 뒤엔 카운터
-                if (Disguised && rel < T.CounterStanceBeats - T.CounterTellBeats) { beatsLeft = Math.Max(0, T.CounterStanceBeats - rel); return true; }
+                if (DisguisedFor(p) && rel < T.CounterStanceBeats - T.CounterTellBeats) { beatsLeft = Math.Max(0, T.CounterStanceBeats + (p.Fake ? p.FakeShift : 0) - rel); return true; }
                 counter = true; beatsLeft = Math.Max(0, T.CounterStanceBeats + T.EnemyCtrAtkBeats - rel); return true;
             }
             double best = double.MaxValue;

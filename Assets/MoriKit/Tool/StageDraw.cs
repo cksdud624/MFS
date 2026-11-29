@@ -533,9 +533,9 @@ namespace Mori.Client
             if (pat.Counter)
             {
                 // 위장 중: 보통 베기와 똑같은 위험 구역(반격 자세 시점을 타격처럼)
-                if (ctr || !w.D.Disguised) return;
+                if (ctr || !w.D.DisguisedFor(pat)) return;
                 var fake = Pattern.BASIC[0].Steps[0];
-                double fl = T.CounterStanceBeats - (w.D.BeatOf(w.SongT) - e.CurStart);
+                double fl = T.CounterStanceBeats + (pat.Fake ? pat.FakeShift : 0) - (w.D.BeatOf(w.SongT) - e.CurStart);
                 // 위장은 보통 베기처럼 보여야 하므로 그 패턴(BASIC[0])의 예고 · 판정 값을 쓴다
                 var fp = Pattern.BASIC[0];
                 double show0 = FightTune.Pos(w.D.ZoneShowOf(fp), 0.05);
@@ -560,6 +560,7 @@ namespace Mori.Client
             {
                 if (e.DoneSteps.Contains(i)) continue;
                 var s = pat.Steps[i];
+                if (s.Do != StepDo.Hit && s.Do != StepDo.Missile) continue;      // 폭격 · 맵 패턴은 자기 예고가, 강하는 착지 판정이 보여 줌
                 double left = s.Beat - rel;
                 if (left > show + 0.05 || left < -0.2) continue;
                 float k = Mathf.Clamp01(1 - (float)(left / show));
@@ -582,14 +583,15 @@ namespace Mori.Client
                     p.Stroke();
                     continue;
                 }
-                if (pat.Leap)
+                if (pat.Leap || s.Around)
                 {
-                    double cx = e.LeapToX, ry = e.LeapToY, rr = s.Reach * rm;
+                    double cx = pat.Leap ? e.LeapToX : w.D.AirLandX, ry = pat.Leap ? e.LeapToY : w.D.AirLandY, rr = s.Reach * rm;
                     x0 = cx - rr; x1 = cx + rr; y0 = ry; y1 = ry + s.Height;
                 }
                 else if (s.Kind == HitKind.Charge)
                 {
-                    x0 = e.Facing > 0 ? e.X : e.X - s.Reach; x1 = e.Facing > 0 ? e.X + s.Reach : e.X; y0 = e.Y; y1 = e.Y + s.Height;
+                    double cr = s.StopShort > 0 ? Math.Max(0, Math.Abs(w.Hero.X - e.X) - s.StopShort) : s.Reach;      // 플레이어 앞에서 멈추는 돌진
+                    x0 = e.Facing > 0 ? e.X : e.X - cr; x1 = e.Facing > 0 ? e.X + cr : e.X; y0 = e.Y; y1 = e.Y + s.Height;
                 }
                 else
                 {
@@ -629,13 +631,26 @@ namespace Mori.Client
             float us = u * FightUnit.Sf;      // 그림 크기(예전 U 기준 모양 그대로)
             double now = w.SongT;
             float gy = S(w, 0, 0, W, H, sh).y;
+            if (w.D.CeilShown)
+            {
+                // 천장 좁히기(보스 1장): 내려온 천장 = 어두운 띠 + 주황 아랫면
+                float cy = S(w, 0, w.D.Map.Ceil, W, H, sh).y;
+                if (cy > 0)
+                {
+                    p.fillColor = StageLook.A(WallFill, 0.95f);
+                    p.BeginPath(); Rect(p, 0, 0, W, cy); p.Fill();
+                    p.strokeColor = StageLook.A(Haz, 0.9f);
+                    p.lineWidth = 3;
+                    p.BeginPath(); p.MoveTo(new Vector2(0, cy)); p.LineTo(new Vector2(W, cy)); p.Stroke();
+                }
+            }
             foreach (var h in w.D.Hazards)
             {
                 switch (h.Kind)
                 {
                     case MapKind.Missiles:
                     {
-                        var col = StageLook.KindColor(HitKind.Projectile);
+                        var col = StageLook.KindColor(h.Off ? HitKind.Low : HitKind.Projectile);     // 반박 유도탄 = 다른 색
                         var c = S(w, h.X, h.Y, W, H, sh);
                         var tail = S(w, h.X - h.Vx * 0.08, h.Y - h.Vy * 0.08, W, H, sh);
                         p.lineCap = LineCap.Round;
@@ -654,6 +669,7 @@ namespace Mori.Client
                     }
                     case MapKind.Columns:
                     {
+                        if (h.Spike) { DrawSpike(p, w, h, W, H, sh, now); break; }       // 찌르는 데미지 기둥(보스 1장)
                         var a = S(w, h.X - h.Half, 0, W, H, sh);
                         var b = S(w, h.X + h.Half, 0, W, H, sh);
                         if (b.x < -20 || a.x > W + 20) break;
@@ -713,8 +729,9 @@ namespace Mori.Client
                     }
                     case MapKind.Walls:
                     {
-                        var c = S(w, h.X, 0, W, H, sh);
-                        float tp = S(w, h.X, h.HalfH, W, H, sh).y;
+                        double y0w = h.Top ? w.D.Map.Ceil - h.HalfH : h.Base;          // 천장 기둥 · 던진 맵(보스 1장)은 바닥에서 떠 있음
+                        var c = S(w, h.X, y0w, W, H, sh);
+                        float tp = S(w, h.X, y0w + h.HalfH, W, H, sh).y, gb = c.y;
                         float half = (float)h.Half * u;
                         if (now < h.ArmT)
                         {
@@ -722,7 +739,7 @@ namespace Mori.Client
                             float k = Mathf.Clamp01((float)((now - h.SpawnT) / Math.Max(0.01, h.ArmT - h.SpawnT)));
                             float ex = Mathf.Clamp(c.x, 24, W - 24);
                             p.fillColor = StageLook.A(Haz, 0.1f + 0.3f * k);
-                            p.BeginPath(); Rect(p, ex - half, tp, half * 2, gy - tp); p.Fill();
+                            p.BeginPath(); Rect(p, ex - half, tp, half * 2, gb - tp); p.Fill();
                             p.strokeColor = StageLook.A(HazCore, 0.5f + 0.5f * k);
                             p.lineWidth = 3;
                             float ay = tp - 18;
@@ -732,14 +749,45 @@ namespace Mori.Client
                         {
                             if (c.x < -40 || c.x > W + 40) break;
                             p.fillColor = StageLook.A(Haz, 0.55f);
-                            p.BeginPath(); Rect(p, c.x - half * 2.2f, tp - 6, half * 4.4f, gy - tp + 6); p.Fill();
-                            p.fillColor = HazCore;
-                            p.BeginPath(); Rect(p, c.x - half, tp, half * 2, gy - tp); p.Fill();
+                            p.BeginPath(); Rect(p, c.x - half * 2.2f, tp - 6, half * 4.4f, gb - tp + 6); p.Fill();
+                            p.fillColor = h.Break ? WallEdge : HazCore;                     // 던진 맵 = 지형 색
+                            p.BeginPath(); Rect(p, c.x - half, tp, half * 2, gb - tp); p.Fill();
                         }
                         break;
                     }
                 }
             }
+        }
+
+        /// <summary>찌르는 데미지 기둥: 예고 = 뻗어 나올 길(점선) + 밑동 표시, 찌름 = 끝이 뾰족한 기둥이 밑동(바닥 · 천장)에서 뻗음.</summary>
+        void DrawSpike(Painter2D p, StageWorld w, Hazard h, float W, float H, Vector2 sh, double now)
+        {
+            var b0 = S(w, h.X, h.Base, W, H, sh);
+            var tip = S(w, h.X, h.Up ? h.Base + h.Len : h.Base - h.Len, W, H, sh);
+            float hw = Mathf.Abs(S(w, h.X + h.Half, h.Base, W, H, sh).x - b0.x);
+            if (b0.x + hw < -20 || b0.x - hw > W + 20) return;
+            var col = h.Off ? new Color(1f, 0.85f, 0.3f) : Haz;                     // 반박 = 노란빛
+            if (now < h.ArmT)
+            {
+                float k = Mathf.Clamp01((float)((now - h.SpawnT) / Math.Max(0.01, h.ArmT - h.SpawnT)));
+                p.strokeColor = StageLook.A(col, 0.25f + 0.6f * k);
+                p.lineWidth = k > 0.7f ? 3 : 2;
+                var d = tip - b0; float len = d.magnitude;
+                if (len > 1) { d /= len; p.BeginPath(); for (float t = 0; t < len; t += 18) { p.MoveTo(b0 + d * t); p.LineTo(b0 + d * Mathf.Min(len, t + 9)); } p.Stroke(); }
+                // 밑동: 닫혀 오는 막대(닿는 순간 = 찌름)
+                float inner = hw * (1 - k);
+                p.strokeColor = StageLook.A(HazCore, 0.6f + 0.4f * k);
+                p.lineWidth = 5;
+                p.BeginPath(); p.MoveTo(new Vector2(b0.x - inner - hw * 0.3f, b0.y)); p.LineTo(new Vector2(b0.x + inner + hw * 0.3f, b0.y)); p.Stroke();
+                return;
+            }
+            var bx = Duel.SpikeBox(h, now);
+            if (bx.Y1 - bx.Y0 < 1e-4) return;
+            var end = S(w, h.X, h.Up ? bx.Y1 : bx.Y0, W, H, sh);
+            p.fillColor = StageLook.A(col, 0.9f);
+            p.BeginPath(); p.MoveTo(new Vector2(b0.x - hw, b0.y)); p.LineTo(end); p.LineTo(new Vector2(b0.x + hw, b0.y)); p.ClosePath(); p.Fill();
+            p.fillColor = StageLook.A(HazCore, 0.95f);
+            p.BeginPath(); p.MoveTo(new Vector2(b0.x - hw * 0.4f, b0.y)); p.LineTo(end); p.LineTo(new Vector2(b0.x + hw * 0.4f, b0.y)); p.ClosePath(); p.Fill();
         }
 
         // ───────── 탄 ─────────

@@ -115,7 +115,7 @@ namespace Mori.Client
         }
 
         /// <summary>GPU 에만 있는 텍스처도 PNG 로(렌더 텍스처로 옮겨 읽음).</summary>
-        static byte[] Png(Texture2D t)
+        internal static byte[] Png(Texture2D t)
         {
             if (t == null) return null;
             if (t.isReadable) return t.EncodeToPNG();

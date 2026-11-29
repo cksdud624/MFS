@@ -236,6 +236,7 @@ namespace Mori.Client
             tune.OnVolume = ApplyVol;                // 소리 탭 음량 → 음악 켬/끔과 함께 다시 적용
             hud.OnStage = rage => audio.Play(Synth.SfxGate, 0.9f, rage ? 0.6f : 1f);      // 2단계 · 격노 전환음
             tune.OnForceMap = k => { var d = world?.D; if (d != null && d.CurMap == MapKind.None && !d.Over) d.ForceMap(k); };
+            tune.CurrentDuel = () => world?.D;
         }
 
         /// <summary>F4: 전체화면 + 미리보기 조작 ↔ 원래 화면 + 도트 편집기.</summary>
@@ -334,6 +335,7 @@ namespace Mori.Client
             // 곡 없는 결투장: 결투자는 기본 허수아비(맞기만), ‘결투자 공격’ 을 켜면 실제처럼
             var m = MAPS[Mathf.Clamp(mapIdx, 0, MAPS.Length - 1)];
             var d = new Duel(chart, 1, m.halfW > 0 ? Arena.Flat(m.halfW) : null, TuneStore.Current) { Dummy = !foeActive };
+            d.Script = BossScriptFiles.For(d);                 // 실행 방식이 0 이 아니면 메인(MFS) 보스 표대로
             d.P.X = -2.5 * FightUnit.S; d.E.X = 2.5 * FightUnit.S;
             world = new StageWorld(d) { ViewZoom = pvScale };
             Face();
@@ -611,14 +613,15 @@ namespace Mori.Client
                 case DuelEv.AllyStrike: AllyHat(1.2f); audio.Play(Synth.DrumKick, 0.55f, 1.1f); audio.Play(Synth.SfxHook, 0.4f, 0.65f); world.Swings.Add(AllyBeam(e, true)); break;
                 case DuelEv.AllyFly: audio.Play(Synth.SfxGate, 0.35f, 1.7f); audio.Play(Synth.DrumHat, 0.25f, 0.6f); break;     // 드론 붕 —
                 case DuelEv.AllyCutIn: field.AllyCutIn((float)e.Value); break;
-                case DuelEv.Shot: audio.Play(Synth.SfxTick, 0.4f, 1.6f); break;
+                case DuelEv.Shot: audio.Play(Synth.SfxTick, 0.4f, e.Act == 1 ? 1.1f : 1.6f); break;      // 반박 탄 = 낮은 소리
                 case DuelEv.EnemyCounterStart: audio.Play(Synth.SfxD, 0.5f, 0.6f); break;
                 case DuelEv.CounterTell: audio.Play(Synth.DrumCrash, 0.7f, 1.5f); audio.Play(Synth.SfxD, 0.9f, 1.8f); break;
                 case DuelEv.SpamReact: audio.Play(Synth.SfxD, 0.7f, 0.5f); break;
                 case DuelEv.MapStart: audio.Play(Synth.SfxGate, 0.8f, 0.7f); break;
                 case DuelEv.MapStrike:
                     var mk = (MapKind)(int)e.Value;
-                    if (mk == MapKind.Columns) { audio.Play(Synth.DrumKick, 0.7f, 0.9f); audio.Play(Synth.DrumCrash, 0.25f, 1.3f); }
+                    if (mk == MapKind.Columns && e.Act == 1) { audio.Play(Synth.DrumTom, 0.7f, 1.1f); audio.Play(Synth.DrumHat, 0.3f, 1.4f); }     // 반박 폭격 = 다른 소리
+                    else if (mk == MapKind.Columns) { audio.Play(Synth.DrumKick, 0.7f, 0.9f); audio.Play(Synth.DrumCrash, 0.25f, 1.3f); }
                     else if (mk == MapKind.Lasers) audio.Play(Synth.DrumSnare, 0.6f, 0.7f);
                     else if (mk == MapKind.Walls) audio.Play(Synth.DrumTom, 0.7f, 0.7f);
                     else audio.Play(Synth.DrumHat, 0.5f, 0.8f);

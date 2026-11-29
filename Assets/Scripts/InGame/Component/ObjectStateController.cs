@@ -19,6 +19,10 @@ namespace InGame.Component
 
         private int _dashStack = DashMaxStack;
         private float _dashChargeTimer;
+        //다시 대시할 수 있는 시각(초). 대시가 끝난 뒤 DashReuseDelay만큼 기다린다 (mori-kit)
+        private float _dashReadyTime;
+        //다시 카운터할 수 있는 시각(초)
+        private float _counterReadyTime;
 
         private int _counterStack = CounterMaxStack;
         private float _counterChargeTimer;
@@ -61,6 +65,10 @@ namespace InGame.Component
             _objectContext.OnDamage += OnDamage;
             _objectContext.OnInEventChanged += OnInEventChanged;
             _objectContext.OnDead += OnDead;
+            _objectContext.OnCrash += OnCrash;
+            _objectContext.OnStunRequested += OnStunRequested;
+            _objectContext.OnCounterSwingRequested += OnCounterSwingRequested;
+            _objectContext.OnCounterLockout += OnCounterLockout;
             _inputContext.OnDash += OnDash;
             _inputContext.OnAttack += OnAttack;
             _inputContext.OnCounter += OnCounter;
@@ -74,6 +82,11 @@ namespace InGame.Component
             UpdateDashCharge();
             UpdateCounterCharge();
             UpdateAttackCommand();
+            _objectContext.TickCounterHold(Time.fixedDeltaTime);
+            _objectContext.SetCounterStack(_counterStack);
+            _objectContext.SetDashStack(_dashStack);
+            _objectContext.SetChargeProgress(_dashStack >= DashMaxStack ? 1f : _dashChargeTimer / DashChargeInterval,
+                _counterStack >= CounterMaxStack ? 1f : _counterChargeTimer / CounterChargeInterval);
             _stateMachine.OnFixedUpdate();
         }
 
@@ -87,6 +100,10 @@ namespace InGame.Component
                 _objectContext.OnDamage -= OnDamage;
                 _objectContext.OnInEventChanged -= OnInEventChanged;
                 _objectContext.OnDead -= OnDead;
+                _objectContext.OnCrash -= OnCrash;
+                _objectContext.OnStunRequested -= OnStunRequested;
+                _objectContext.OnCounterSwingRequested -= OnCounterSwingRequested;
+                _objectContext.OnCounterLockout -= OnCounterLockout;
             }
             if (_inputContext != null)
             {
@@ -104,9 +121,58 @@ namespace InGame.Component
             _stateMachine.ChangeState(grounded ? FSMState.Ground : FSMState.Air);
         }
 
+        /// <summary>
+        /// 카운터 크래시로 튕겨 나간다 (때린 쪽 · 받은 쪽 둘 다). 크래시 모션이 있으면 한 번 틀고 서 있거나 공중 모션으로 돌아간다
+        /// </summary>
+        private void OnCrash()
+        {
+            //결투자(플레이어가 아닌 쪽)는 크래시로 굳는다 (mori-kit 카운터 크래시 경직)
+            if (_objectContext.Team != Team.Player && _stateMachine.CurrentKey is not (FSMState.Dead or FSMState.Event))
+            {
+                _objectContext.SetStaggerDuration(CrashStun);
+                ResetAttackCommand();
+                _stateMachine.ChangeState(FSMState.Damage);
+                return;
+            }
+            if (!_objectContext.HasAnimation(AnimationType.CounterCrash)) return;
+            _objectContext.SetAnimation(AnimationType.CounterCrash,
+                () => _objectContext.SetAnimation(_objectContext.IsGrounded ? AnimationType.Idle : AnimationType.Fly));
+        }
+
+        /// <summary>
+        /// 카운터 결과로 굳는다 (CounterRules → ObjectContext.RequestKnock). 굳는 시간은 StaggerDuration에 들어 있다. 하던 것을 끊고 Damage로 간다
+        /// </summary>
+        private void OnStunRequested()
+        {
+            if (_stateMachine.CurrentKey is FSMState.Dead or FSMState.Event) return;
+            if (_objectContext.StaggerDuration <= 0f) return;
+            _objectContext.SetCountering(false);
+            ResetAttackCommand();
+            if (_stateMachine.CurrentKey == FSMState.Damage)
+            {
+                //이미 굳어 있으면 다시 들어가서 시간을 새로 센다
+                _stateMachine.ChangeState(_objectContext.IsGrounded ? FSMState.Ground : FSMState.Air);
+            }
+            _stateMachine.ChangeState(FSMState.Damage);
+        }
+
+        //카운터 자세에서 스스로 반격을 휘두른다 (결투자 카운터 공격 연출). 자세는 거기서 끝난다
+        private void OnCounterSwingRequested(Direction attackerSide)
+        {
+            if (!CanCounter || _stateMachine.CurrentKey is FSMState.Damage or FSMState.Dead or FSMState.Event) return;
+            StartCounterAttack(attackerSide);
+        }
+
+        private void OnCounterLockout(float seconds) => _counterReadyTime = Mathf.Max(_counterReadyTime, Time.time + seconds);
+
+        //테스트용 무한 대시 (플레이어만)
+        private bool UsesInfiniteDash => PlayerDashInfinite && _objectContext.Team == Team.Player;
+
         private void OnDash()
         {
-            if (_dashStack <= 0) return;
+            if (_dashStack <= 0 || Time.time < _dashReadyTime) return;
+            //카운터로 제자리에 묶인 동안은 대시로 빠질 수 없다 (mori-kit)
+            if (_stateMachine.CurrentKey == FSMState.Action && _objectContext.ActionType == ActionType.Counter) return;
             //반격을 대시로 끊으면 반격 중의 무적까지 같이 풀리므로 받지 않는다
             if (IsCounterAttacking) return;
             switch (_stateMachine.CurrentKey)
@@ -117,14 +183,16 @@ namespace InGame.Component
                     return;
                 case FSMState.Action:
                     //공격 중에 대시를 넣으면 대시로 캔슬된다. 콤보도 거기서 끊긴다
-                    _dashStack--;
+                    if (!UsesInfiniteDash) _dashStack--;
+                    _dashReadyTime = Time.time + DashDuration + DashReuseDelay;
                     ResetAttackCommand();
                     _objectContext.SetActionType(ActionType.Dash);
                     _objectContext.RequestDashRestart();
                     return;
             }
 
-            _dashStack--;
+            if (!UsesInfiniteDash) _dashStack--;
+            _dashReadyTime = Time.time + DashDuration + DashReuseDelay;
             ResetAttackCommand();
             _objectContext.SetActionType(ActionType.Dash);
             _stateMachine.ChangeState(FSMState.Action);
@@ -161,12 +229,23 @@ namespace InGame.Component
             //연출 중이거나 쓰러진 뒤에는 맞지 않는다. 마법과 기계가 같이 들어와서 앞의 것에 쓰러졌으면 뒤의 것은 여기서 걸린다
             if (_stateMachine.CurrentKey is FSMState.Event or FSMState.Dead) return;
             //무적일 때와 대시하는 동안에도 맞지 않는다. 대시는 공격을 뚫고 지나가는 회피 수단이다
-            if (_objectContext.IsInvincible || _objectContext.IsDashing) return;
+            if (_objectContext.IsInvincible || _objectContext.IsDashing || _objectContext.IsHurtInvincible) return;
 
             //이미 Damage 상태면 굳는 시간은 상태가 알아서 다시 정하므로 맞았다는 것만 남긴다
             if (_stateMachine.CurrentKey == FSMState.Damage)
             {
                 _objectContext.ReportDamageResult(DamageResult.Hit);
+                return;
+            }
+
+            //카운터 크래시(mori-kit 결투): 카운터 대기 중에 상대의 반격이 들어오면 받아내지도 맞지도 않고 서로 부딪쳐 튕겨 나간다.
+            //때린 쪽은 결과(Crashed)를 보고 자기도 튕겨 나간다 (HitBoxController)
+            if (_objectContext.IsCountering && !counterable)
+            {
+                _objectContext.ReportDamageResult(DamageResult.Crashed);
+                Debug.Log($"[카운터 크래시] {_objectContext.ObjectData.Id}");
+                _stateMachine.ChangeState(_objectContext.IsGrounded ? FSMState.Ground : FSMState.Air);
+                _objectContext.RequestCrash(attackerSide);
                 return;
             }
 
@@ -203,8 +282,12 @@ namespace InGame.Component
         /// </summary>
         private void OnCounter()
         {
+            //결투자 리듬 프레이즈의 받기 마디 동안은 박마다 받아넘길 수 있게 스택 · 재사용 대기를 보지 않는다 (2026/11/28 리듬 프레이즈 설계)
+            bool rhythm = _objectContext.Team == Team.Player && InGame.Battle.BossPhraseState.IsResponding;
             //반격이 없으면 받아내기만 하는 무적 구간이 되므로 대기에 들어가지 않는다
-            if (!CanCounter || _counterStack <= 0) return;
+            if (!CanCounter || (!rhythm && _counterStack <= 0)) return;
+            //카운터를 쓴 뒤 1초는 다시 쓸 수 없다 (mori-kit)
+            if (!rhythm && Time.time < _counterReadyTime) return;
             //반격을 카운터 대기로 끊으면 반격이 나가다 마므로 받지 않는다
             if (IsCounterAttacking) return;
             switch (_stateMachine.CurrentKey)
@@ -215,14 +298,22 @@ namespace InGame.Component
                     return;
                 case FSMState.Action:
                     //대시나 공격 중이면 상태를 다시 들어가지 않고 카운터 대기로 갈아탄다. 콤보도 거기서 끊긴다
-                    _counterStack--;
+                    if (!rhythm)
+                    {
+                        _counterStack--;
+                        _counterReadyTime = Time.time + CounterCooldown;
+                    }
                     ResetAttackCommand();
                     _objectContext.SetActionType(ActionType.Counter);
                     _objectContext.RequestCounterRestart();
                     return;
             }
 
-            _counterStack--;
+            if (!rhythm)
+            {
+                _counterStack--;
+                _counterReadyTime = Time.time + CounterCooldown;
+            }
             ResetAttackCommand();
             _objectContext.SetActionType(ActionType.Counter);
             _stateMachine.ChangeState(FSMState.Action);
@@ -325,11 +416,43 @@ namespace InGame.Component
         /// </summary>
         private void StartCounterAttack(Direction attackerSide)
         {
+            //근접 카운터인지 (받아낸 순간 상대 몸이 가까웠는지). 반격의 경직이 늘어난다
+            _objectContext.SetNearCounter(GetCounterDistance() <= NearCounterDistance);
             //공격이 시작되면 방향이 잠기므로 반격을 걸기 전에 돌려둔다
             _objectContext.SetDirection(attackerSide);
             _objectContext.SetAttackCommands(_counterAttackCommands);
             _objectContext.SetActionType(ActionType.CounterAttack);
+            //묶임이 끝나 움직이던 중(카운터 자세만 남음)에 받아냈으면 행동 상태로 들어가 반격한다. 행동 상태면 그 상태가 알림을 받고 반격한다
+            if (_stateMachine.CurrentKey == FSMState.Action)
+            {
+                _objectContext.NotifyCounterSuccess();
+                return;
+            }
+            _objectContext.SetCountering(false);
             _objectContext.NotifyCounterSuccess();
+            _stateMachine.ChangeState(FSMState.Action);
+        }
+
+        /// <summary>
+        /// 근접 카운터 거리 (2026/11/29): 받아낸 순간 내 몸과 가장 가까운 적 몸의 가장자리 사이 거리 (몸 상자끼리, 붙어 있으면 0).
+        /// 예전에는 공격 판정 상자 가운데까지 재서 큰 베기(명세서 패턴)는 바로 앞에서 받아내도 근접이 되지 않았다. 적을 못 찾으면 예전 방식
+        /// </summary>
+        private float GetCounterDistance()
+        {
+            Vector2 myCenter = _objectContext.Position + _objectContext.ColliderOffset;
+            Vector2 myHalf = _objectContext.HurtBoxSize * 0.5f;
+            float best = float.MaxValue;
+            foreach (var bridge in KitFxBridge.All)
+            {
+                var other = bridge != null ? bridge.Context : null;
+                if (other == null || other == _objectContext || other.IsDead || !_objectContext.IsHostileTo(other)) continue;
+                Vector2 center = other.Position + other.ColliderOffset;
+                Vector2 half = other.HurtBoxSize * 0.5f;
+                float dx = Mathf.Max(0f, Mathf.Abs(center.x - myCenter.x) - myHalf.x - half.x);
+                float dy = Mathf.Max(0f, Mathf.Abs(center.y - myCenter.y) - myHalf.y - half.y);
+                best = Mathf.Min(best, Mathf.Sqrt(dx * dx + dy * dy));
+            }
+            return best < float.MaxValue ? best : Vector2.Distance(myCenter, _objectContext.IncomingAttackerPosition);
         }
 
         /// <summary>쌓인 커맨드에 누른 버튼을 이어붙여 나갈 공격을 정한다</summary>
@@ -369,8 +492,9 @@ namespace InGame.Component
 
             //이어지는 단계가 히트를 요구하면 직전 공격이 맞았는지 본다.
             //타입이 하나라도 요구하면 세트로 막는다. 첫 단계는 직전 공격이 없으므로 따지지 않는다
+            //mori-kit: 맞히지 못했으면 콤보가 처음(1타)으로 돌아가 그 입력으로 1타가 나간다 (입력을 버리지 않는다)
             if (_attackCommand.Length > 0 && !_objectContext.IsAttackHit && IsHitRequired(next))
-                return null;
+                return record.GetCommands(_objectContext.ObjectData, attackButton.ToString());
 
             return next;
         }

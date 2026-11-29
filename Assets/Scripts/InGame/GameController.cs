@@ -8,6 +8,7 @@ using InGame.Context;
 using InGame.Object;
 using InGame.World;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using static Common.GameDefine;
 
 namespace InGame
@@ -28,12 +29,16 @@ namespace InGame
         private CameraDirector _cameraDirector;
         //보스전. 이벤트 구독과 Zone 잠금, 체력바 프리팹을 씬이 내려갈 때 거둔다
         private BossBattleController _bossBattle;
+        //보스나 플레이어가 쓰러져서 다시 하기(R)를 받을 수 있는지
+        private bool _canRestart;
         #endregion
 
         #region Init
         public async UniTask Init(SceneParameterMain sceneParameterMain)
         {
             _inGameContext = new();
+            //보스나 플레이어가 쓰러지면 다시 하기를 받는다
+            _inGameContext.OnObjectDefeated += HandleObjectDefeated;
             _objectSpawner = gameObject.AddComponent<ObjectSpawner>();
             _objectSpawner.Init(_inGameContext);
 
@@ -51,6 +56,8 @@ namespace InGame
             //플레이어와 보스가 선 뒤에 Init을 끝낸다. Init이 끝나면 로딩 화면이 걷히므로, 먼저 끝내면 아무도 없는 맵이 보인다
             var player = await SpawnPlayer(zoneLayout, tableManager, cancellationToken);
             if (player == null) return;
+            //플레이어는 쓰러져도 사라지지 않고 Hp가 0이 된 것만 알린다. 그때 다시 하기를 받는다
+            player.Context.OnHpDepleted += HandlePlayerDown;
 
             _bossBattle = new BossBattleController();
             await _bossBattle.Init(_inGameContext, zoneLayout, _zoneStreamer);
@@ -59,12 +66,46 @@ namespace InGame
         #endregion
 
         #region LifeCycle
+        //다시 하기: R을 누르면 씬을 처음부터 다시 연다 (플레이어 · 보스 · 맵이 모두 처음 상태로)
+        private void Update()
+        {
+            if (!_canRestart) return;
+            var keyboard = Keyboard.current;
+            if (keyboard == null || !keyboard[RestartKey].wasPressedThisFrame) return;
+            _canRestart = false;
+            BattleStageView.HideBanner();
+            Global.Instance.SceneLoader.ReloadScene();
+        }
+
         private void OnDestroy()
         {
+            if (_inGameContext != null)
+            {
+                _inGameContext.OnObjectDefeated -= HandleObjectDefeated;
+                if (_inGameContext.Player != null) _inGameContext.Player.Context.OnHpDepleted -= HandlePlayerDown;
+            }
             //잠근 Zone을 풀어야 하므로 Zone보다 먼저 거둔다
             _bossBattle?.Dispose();
             _zoneStreamer?.Dispose();
             _cameraDirector?.Dispose();
+        }
+        #endregion
+
+        #region Event Handlers
+        //쓰러지는 모션이 끝난 뒤에 온다. 보스를 쓰러뜨리면 다시 하기 안내를 띄운다
+        private void HandleObjectDefeated(ObjectBase target)
+        {
+            if (ReferenceEquals(target, null) || _canRestart) return;
+            if (target.IsPlayer || target.Context == null || !target.Context.IsBoss) return;
+            _canRestart = true;
+            BattleStageView.Banner("K.O.", "R 키를 누르면 다시 시작", RestartBannerDuration, false);
+        }
+
+        private void HandlePlayerDown()
+        {
+            if (_canRestart) return;
+            _canRestart = true;
+            BattleStageView.Banner("패배", "R 키를 누르면 다시 시작", RestartBannerDuration, true);
         }
         #endregion
 

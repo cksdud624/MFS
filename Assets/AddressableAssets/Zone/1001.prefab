@@ -705,6 +705,7 @@ GameObject:
   - component: {fileID: 3566908615427263761}
   - component: {fileID: 2070106403664994281}
   - component: {fileID: 6171449876556271959}
+  - component: {fileID: 4431094357628463811}
   m_Layer: 0
   m_Name: Reflection Camera
   m_TagString: Untagged
@@ -766,7 +767,7 @@ Camera:
   m_Depth: -1
   m_CullingMask:
     serializedVersion: 2
-    m_Bits: 63
+    m_Bits: 319
   m_RenderingPath: -1
   m_TargetTexture: {fileID: 8400000, guid: 7b14f977720986b41a7916f03c1739e3, type: 2}
   m_TargetDisplay: 0
@@ -1231,7 +1232,7 @@ SpriteRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 6500753912c378a449bd167497dd1c5d, type: 2}
+  - {fileID: 2100000, guid: fa0eb560f2e943d1ba97dac674c5ef09, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -3700,7 +3701,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &7612289094252160403
 Transform:
   m_ObjectHideFlags: 0
@@ -3755,7 +3756,7 @@ Camera:
   m_Depth: -1
   m_CullingMask:
     serializedVersion: 2
-    m_Bits: 63
+    m_Bits: 319
   m_RenderingPath: -1
   m_TargetTexture: {fileID: 8400000, guid: 6602647751958b245ae2917bd1b38a95, type: 2}
   m_TargetDisplay: 0
@@ -5118,7 +5119,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &5465051766533869815
 Transform:
   m_ObjectHideFlags: 0
@@ -5173,7 +5174,7 @@ Camera:
   m_Depth: -1
   m_CullingMask:
     serializedVersion: 2
-    m_Bits: 63
+    m_Bits: 319
   m_RenderingPath: -1
   m_TargetTexture: {fileID: 8400000, guid: a531432527c9ff64bb95a1d131300308, type: 2}
   m_TargetDisplay: 0
@@ -6102,7 +6103,7 @@ SpriteRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: debd4f46705ff9b4f9d9b0d73a7e2132, type: 2}
+  - {fileID: 2100000, guid: fa0eb560f2e943d1ba97dac674c5ef09, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -6895,7 +6896,7 @@ SpriteRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: ece6c52c58b584a48b8afe72cdbfb7a9, type: 2}
+  - {fileID: 2100000, guid: fa0eb560f2e943d1ba97dac674c5ef09, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -8360,3 +8361,17 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 1969091383162406405, guid: 73fbb081553d8664fa1c6339800bbd1e, type: 3}
   m_PrefabInstance: {fileID: 6540105285095294653}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &4431094357628463811
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1353558819250941735}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ca10ceca27384e2e9cd873c5bd2eeace, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  _planeLocalY: -4.064
+  _resolutionScale: 1

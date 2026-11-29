@@ -1,6 +1,7 @@
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
+using static Common.GameDefine;
 
 namespace InGame.Component.Controller.Boss.Commands
 {
@@ -20,6 +21,9 @@ namespace InGame.Component.Controller.Boss.Commands
         public override async UniTask Run(ControllerBossAI boss, CancellationToken cancellationToken)
         {
             float elapsed = 0f;
+            //다가갈 때는 걸음보다 빠르다 (mori-kit 접근 배율)
+            //패턴마다 다르다 (mori-kit ApproachMul. 2단 베기는 크게 밀고 들어온다)
+            boss.SetSpeedFactor(BossPatternApproachMultipliers.TryGetValue(boss.CurrentPatternId, out float multiplier) ? multiplier : BossApproachSpeedMultiplier);
             try
             {
                 while (elapsed < _maxDuration)
@@ -39,6 +43,7 @@ namespace InGame.Component.Controller.Boss.Commands
             {
                 //다음 커맨드(대개 FaceTarget, Attack)는 멈춘 채로 시작해야 한다. 걷던 속도가 남으면 공격이 미끄러지며 나간다
                 boss.StopMove();
+                boss.SetSpeedFactor(1f);
             }
         }
         #endregion

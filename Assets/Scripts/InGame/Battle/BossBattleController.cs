@@ -29,10 +29,16 @@ namespace InGame.Battle
         private InGameContext _inGameContext;
         private ZoneLayout _zoneLayout;
         private ZoneStreamer _zoneStreamer;
+        //지금 싸우는 결투장 범위 (Zone 프리팹 안의 BattleArenaBounds). 없으면 Zone 전체에서 싸운다
+        private BattleArenaBounds _arenaBounds;
         //보스 체력바. 프리팹이 없으면 null이고, 체력바 없이 싸운다
         private BossView _bossView;
         //체력바 프리팹을 받았는지. 받았으면 끝날 때 반납한다. 인스턴스는 씬과 같이 먼저 파괴될 수 있어서 인스턴스로 판단하지 않는다
         private bool _isBossViewLoaded;
+        //하늘에서 떨어지는 기둥 (싸우는 동안만 있다)
+        private BossFallingPillarField _fallingPillars;
+        //큰 스킬 게이지 (싸우는 동안만 있다)
+        private BossOverdriveQuest _overdrive;
 
         //싸우는 Zone. 싸우는 동안 잠가서 다른 Zone으로 나가지 못하게 하고, 카메라도 이 Zone 밖을 보여주지 않는다.
         //보스가 어느 Zone에도 서 있지 않으면 null이고, 잠그지 않고 싸운다
@@ -116,6 +122,9 @@ namespace InGame.Battle
             if (player == null || boss == null) return false;
 
             Vector2 position = player.transform.position;
+            //결투장 범위(BattleArenaBounds)가 있으면 그 안으로 들어와야 시작한다. 시작하면 끝 벽이 닫힌다
+            if (BattleArenaBounds.TryFind(boss.transform.position, out var bounds))
+                return bounds.ContainsInside(position, BattleArenaEnterMargin);
             if (!TryFindZone(boss, out var zone))
                 return Mathf.Abs(position.x - boss.transform.position.x) <= InteractDistance;
 
@@ -145,11 +154,23 @@ namespace InGame.Battle
 
             //스폰할 때는 일반 AI가 붙어 있다. 보스 AI로 바꾸고 설계를 넣은 뒤에 깨운다. 설계 없이 깨우면 무엇을 할지 모른다
             var bossAI = boss.ReplaceController<ControllerBossAI>();
+            //임시: 결투자를 크게 보여준다. 판정은 모두 자식이라 함께 커진다
+            boss.transform.localScale = new Vector3(BossBattleBossScale, BossBattleBossScale, 1f);
             bossAI.SetDefinition(definition);
 
             //Zone 밖에 서 있으면 잠글 Zone이 없다. 구역 없이 그 자리를 중심으로 싸우게 한다
             bool inZone = TryFindZone(boss, out var zone);
-            bossAI.Engage(inZone ? zone.Rect : new Rect(boss.transform.position, Vector2.zero));
+            var arena = inZone ? zone.Rect : new Rect(boss.transform.position, Vector2.zero);
+            //Zone 안에 결투장 범위가 있고 플레이어가 그 안에 있으면 그 범위에서 싸우고 끝 벽을 닫는다 (mori-kit 결투장)
+            _arenaBounds = null;
+            if (BattleArenaBounds.TryFind(boss.transform.position, out var bounds)
+                && (Player == null || bounds.ContainsInside(Player.transform.position, 0f)))
+            {
+                _arenaBounds = bounds;
+                arena = bounds.Rect;
+                bounds.SetBattle(true);
+            }
+            bossAI.Engage(arena);
             if (inZone)
                 _zoneStreamer.Lock(zone.Id);
             else
@@ -159,6 +180,12 @@ namespace InGame.Battle
             Boss = boss;
             BossName = bossName ?? string.Empty;
             IsRunning = true;
+            //전투의 박을 여기서부터 센다 (보스의 박 커맨드와 정박 판정이 같은 박을 본다)
+            BattleBeat.Restart();
+            //결투장에 하늘에서 큰 기둥을 하나씩 떨어뜨린다
+            _fallingPillars = BossFallingPillarField.Create(_inGameContext, arena, Player, boss);
+            //큰 스킬 게이지: 결정을 부수며 결투자의 큰 스킬을 막는다
+            _overdrive = BossOverdriveQuest.Create(_inGameContext, arena, Player, boss, bossAI);
             Debug.Log($"[보스전] 시작 : {BossName} (Zone {(inZone ? zone.Id : 0)})");
             return true;
         }
@@ -169,6 +196,13 @@ namespace InGame.Battle
             if (!IsRunning) return;
 
             IsRunning = false;
+            //남은 기둥도 같이 치운다 (기둥은 떨어뜨리는 쪽의 자식이다)
+            if (_fallingPillars != null) UnityEngine.Object.Destroy(_fallingPillars.gameObject);
+            _fallingPillars = null;
+            if (_overdrive != null) UnityEngine.Object.Destroy(_overdrive.gameObject);
+            _overdrive = null;
+            if (_arenaBounds != null) _arenaBounds.SetBattle(false);
+            _arenaBounds = null;
             if (Zone != null)
                 _zoneStreamer.Unlock();
             Zone = null;

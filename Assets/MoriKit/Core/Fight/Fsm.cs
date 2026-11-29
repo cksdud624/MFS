@@ -361,6 +361,17 @@ namespace Mori.Core.Fight
         [Tune("결투자/카운터/자세 · 공격", "카운터 공격 뒤 남는 자세(초)", "카운터 공격이 나간 뒤 이만큼만 자세 유지 — 짧을수록 늦은 카운터가 덜 억울함", 0, 0.2, 0.0125)] public double EnemyCtrStatePad = 0.1;
         [Tune("결투자/패턴 진행/고르기", "시작 허용(박)", "마디 첫 박에서 이만큼 안이면 패턴 시작", 0, 0.5, 0.025)] public double PatternStartWindow = 0.25;
         [Tune("결투자/패턴 진행/접근", "다가가기 멈춤(박)", "첫 타격 이만큼 전부터 멈춤", 0, 1, 0.05)] public double ApproachStopBeats = 0.5;
+        [Tune("결투자/패턴 진행/고르기", "패턴 세트(0 ~ 2)", "0 = 기본 8종 · 1 = 보스 기획 1장(결투자) · 2 = 둘 다 섞어서. 다음 판부터", 0, 2, 1, NextRound = true)] public double PatternSet = 0;
+        [Tune("결투자/공격 공통/에너지탄", "보스 유도탄 박혀 있는 시간(초)", "바닥 · 벽 · 천장에 꽂힌 뒤 사라질 때까지 — 보스 1장 유도탄", 0, 3, 0.1)] public double BossMisStick = 0.8;
+        [Tune("결투자/공격 공통/에너지탄", "보스 유도탄 수명(초)", "이 시간이 지나면 공중에서도 사라짐 — 보스 1장 유도탄", 0.5, 6, 0.1)] public double BossMisLife = 2.4;
+        [Tune("결투자/공격 공통/대지(보스 1장)", "솟은 뒤 튀어오르는 속도(U/s)", "대지 올리기가 다 올라온 순간 위에 선 플레이어를 ‘통’ 띄움", 0, 30 * FightUnit.S, 0.5 * FightUnit.S)] public double LiftBounce = 11 * FightUnit.S;
+        [Tune("결투자/공격 공통/대지(보스 1장)", "끌어당기는 속도(U/s)", "바닥이 솟는 동안 그 위 공중에 있는 플레이어를 바닥 쪽으로 끌어당김(점프로 피하기 어렵게)", 0, 40 * FightUnit.S, 0.5 * FightUnit.S)] public double LiftPull = 16 * FightUnit.S;
+        [Tune("결투자/카운터/자세 · 공격", "던진 맵 파괴 창(초)", "던진 맵이 닿기 이만큼 전 안에 카운터를 눌렀으면 부숨 — 보스 1장 맵 던지기(카운터 성공은 아님)", 0, 0.5, 0.01)] public double ThrowBreakWin = 0.2;
+        [Tune("결투자/패턴 진행/보스 1장 콤보", "이어 쓰기 확률(0 ~ 1)", "패턴이 끝나면 이 확률로 쉬지 않고 다음 패턴(콤보로 짝지은 것 우선)을 바로 이어 씀", 0, 1, 0.05)] public double BossCombo = 0.8;
+        [Tune("결투자/패턴 진행/보스 1장 콤보", "최대 연속(개)", "이만큼 이어 쓰면 한 번 쉼 = 공격 기회", 0, 8, 1)] public double BossComboMax = 3;
+        [Tune("결투자/패턴 진행/보스 1장 콤보", "콤보 짝 우선(배)", "콤보로 짝지은 패턴을 이만큼 더 자주 고름", 1, 10, 0.5)] public double BossComboLink = 4;
+        [Tune("결투자/패턴 진행/보스 1장 콤보", "쉬는 마디 배율(배)", "보스 1장 세트일 때 패턴을 건너뛰는 확률 ×", 0, 1, 0.05)] public double BossRestMul = 0.3;
+        [Tune("결투자/패턴 진행/메인(MFS) 보스 표", "실행 방식(0 ~ 3)", "0 = 킷 패턴 그대로 · 1 = 킷 패턴을 메인 명령으로 바꿔 실행 · 2 = 보스표 폴더의 TSV · 3 = 메인(MFS) 표를 그대로(읽기만). 다음 판부터", 0, 3, 1, NextRound = true)] public double BossScriptMode = 0;
         [Tune("결투자/패턴 진행/접근", "접근 속도 배율(배)", "× 이동 속도", 0, 2.3, 0.05)] public double ApproachMul = 1.15;
         [Tune("결투자/패턴 진행/접근", "거리 오차(U)", "", 0, 0.4 * FightUnit.S, 0.025 * FightUnit.S)] public double ApproachDeadZone = 0.2 * FightUnit.S;
         [Tune("결투자/패턴 진행/끝 · 쉬는 마디", "패턴 끝 여유(박)", "", 0, 1.2, 0.05)] public double PatternEndPad = 0.6;

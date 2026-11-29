@@ -146,6 +146,13 @@ namespace InGame.Component.Controller
             return _physicsController.IsLedgeAhead(Mathf.Sign(directionX) * ObjectContext.ObjectData.MoveSpeed);
         }
 
+        //진행 방향의 낭떠러지가 maxDrop 이내의 얕은 단차인지 (내려가도 되는지)
+        public bool IsSafeDropAhead(float directionX, float maxDrop)
+        {
+            if (_physicsController == null || directionX == 0f) return true;
+            return _physicsController.IsSafeDropAhead(Mathf.Sign(directionX) * ObjectContext.ObjectData.MoveSpeed, maxDrop);
+        }
+
         //진행 방향이 벽인지
         public bool IsWallAhead(float directionX)
         {

@@ -65,6 +65,10 @@ namespace MoriFx
         public int sortingOrder = 100;
         public bool useTimeScale;
         public float shakeScale = 1;
+        /// <summary>게임 단위 배율: 카드 1U = 게임 unitScale 단위(메인 MFS = 1 / FightUnit.S). 게임은 FxCtx 를 카드 단위(게임 위치 ÷ unitScale)로 넘기고, 이 오브젝트 크기도 unitScale 로 둔다.</summary>
+        public float unitScale = 1;
+        /// <summary>그림 트랙 기준 PPU(카드는 1U = 100px). 0 = 그림 PPU 그대로. 게임 스프라이트 PPU 가 다르면 그만큼 크기를 맞춤.</summary>
+        public float spritePpu = 0;
 
         public FxDirector Director { get; private set; }
         public FxScreen Screen => Director != null ? Director.Screen : FxScreen.None;
@@ -229,8 +233,9 @@ namespace MoriFx
             float prog = dur > 0 ? age / dur : 0;
             var pose = FxMotion.Of(k, ctx, prog);
             var t = h.go.transform;
-            t.position = new Vector3(pose.pos.x, pose.pos.y, 0);
+            t.position = new Vector3(pose.pos.x * unitScale, pose.pos.y * unitScale, 0);
             float s = Mathf.Max(0.01f, k.scale);
+            if (h.sr != null && spritePpu > 0 && h.clip.frames[0] != null) s *= h.clip.frames[0].pixelsPerUnit / spritePpu;
             float sx = s;
             if (pose.stretched)
             {
@@ -293,7 +298,7 @@ namespace MoriFx
                     var go = new GameObject("fx ghost");
                     go.transform.SetParent(transform, false);
                     go.transform.SetPositionAndRotation(src.transform.position, src.transform.rotation);
-                    go.transform.localScale = src.transform.lossyScale;
+                    go.transform.localScale = src.transform.lossyScale / Mathf.Max(0.0001f, unitScale);
                     var sr = go.AddComponent<SpriteRenderer>();
                     sr.sprite = src.sprite; sr.flipX = src.flipX; sr.flipY = src.flipY;
                     sr.sortingLayerID = src.sortingLayerID; sr.sortingOrder = src.sortingOrder - 1;
@@ -341,7 +346,7 @@ namespace MoriFx
 
         public bool OwnerPos(int owner, out Vector2 pos)
         {
-            if (Follow.TryGetValue(owner, out var t) && t != null) { pos = t.position; return true; }
+            if (Follow.TryGetValue(owner, out var t) && t != null) { pos = t.position / Mathf.Max(0.0001f, unitScale); return true; }
             pos = default; return false;
         }
     }
