@@ -82,7 +82,7 @@ namespace Mori.Client
             root = new VisualElement(); root.AddToClassList("ws-chain"); parent.Add(root);
             // 2026/11/30 : 실제 전투 화면 미리보기 상태(어디서 끊겼는지) 한 줄
             realLbl = new Label(""); realLbl.AddToClassList("ae-note"); realLbl.style.whiteSpace = WhiteSpace.Normal;
-            realLbl.style.color = new Color(1f, 0.85f, 0.35f); realLbl.style.display = DisplayStyle.None; root.Add(realLbl);
+            realLbl.AddToClassList("fx-real-msg"); realLbl.style.display = DisplayStyle.None; root.Add(realLbl);
             head = new VisualElement(); head.AddToClassList("ae-wrap"); root.Add(head);
             keyList = new VisualElement(); keyList.AddToClassList("ae-wrap"); root.Add(keyList);
             transport = new VisualElement(); transport.AddToClassList("ae-wrap"); root.Add(transport);
@@ -363,7 +363,7 @@ namespace Mori.Client
                 btn.EnableInClassList("ae-btn--on", k == key);
                 if (has && k != key) btn.AddToClassList("ws-fx-used");
                 // 게임에서 안 나오는 순간: 글자를 조금 낮춰 구분(배경 대비는 유지)
-                if (dim && k != key) btn.style.color = new Color(0.66f, 0.70f, 0.78f);
+                if (dim && k != key) btn.AddToClassList("fx-key--dim");
             }
         }
 

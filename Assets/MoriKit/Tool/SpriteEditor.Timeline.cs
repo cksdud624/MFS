@@ -181,7 +181,7 @@ namespace Mori.Client
             if (saveState != null)
             {
                 saveState.text = dirty ? "● 바뀜 · 곧 자동 저장" : savedAt != null ? $"● 자동 저장됨 {savedAt}" : "● 저장됨";
-                saveState.style.color = dirty ? new Color(0.99f, 0.84f, 0.21f) : new Color(0.44f, 0.82f, 0.55f);
+                saveState.EnableInClassList("wb-state--dirty", dirty);
             }
         }
 

@@ -307,3 +307,16 @@
 .ws-right--panel { padding: 0 6px 6px 6px; }
 .ws-hd.wb-bar { background-color: rgba(0, 0, 0, 0); border-width: 0; padding: 0; margin-bottom: 4px; }
 .ws-hd.wb-bar > .ws-hd-t { font-size: 15px; -unity-font-style: bold; color: #7FD6FF; margin: 0 0 0 4px; }
+/* 2026/11/30 정리 5: 코드 안에 있던 모양을 여기로 */
+.ae-menu-pop { position: absolute; min-width: 220px; padding: 4px; background-color: rgba(22, 26, 36, 0.99); border-width: 1px; border-color: #5C6985; border-radius: 6px; }
+.ae-cwin { position: absolute; flex-direction: column; padding: 0 6px 4px 6px; background-color: rgba(18, 21, 29, 0.98); border-width: 1px; border-color: #3B4257; border-radius: 6px; }
+.ae-cwin-hd { flex-direction: row; align-items: center; min-height: 30px; }
+.ae-cwin-grip { flex-grow: 1; color: #A8B3C7; }
+.ae-info-row { flex-direction: row; align-items: flex-start; flex-shrink: 0; }
+.ae-info { flex-grow: 1; flex-shrink: 1; margin-top: 3px; margin-bottom: 2px; }
+.ae-status--tag { flex-shrink: 1; max-width: 70%; margin: 0 6px 0 8px; min-height: 0; padding: 2px 8px 3px 8px; background-color: #0A0B10; border-bottom-left-radius: 6px; border-bottom-right-radius: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; -unity-text-align: middle-right; }
+.ae-pin-tab > .ae-btn { margin-bottom: 0; border-bottom-width: 0; border-top-left-radius: 6px; border-top-right-radius: 6px; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.wb-state { color: #70D18C; }
+.wb-state--dirty { color: #FCD636; }
+.fx-real-msg { color: #FFD959; }
+.fx-key--dim { color: #A8B3C7; }

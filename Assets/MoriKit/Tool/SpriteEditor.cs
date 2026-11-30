@@ -350,11 +350,11 @@ namespace Mori.Client
             foreach (var v in new[] { checker, img, gridEl, selEl, overlay }.Concat(onionEls)) v.pickingMode = PickingMode.Ignore;
             // 좌표 줄: 왼쪽 = 좌표 · 확대 …, 오른쪽 = 파일 알림(그림 칸 바깥 아래에 빨판상어처럼 붙은 꼬리표)
             infoRow = new VisualElement();
-            infoRow.style.flexDirection = FlexDirection.Row; infoRow.style.alignItems = Align.FlexStart; infoRow.style.flexShrink = 0;
+            infoRow.AddToClassList("ae-info-row");
             main.Add(infoRow);
             view.style.marginBottom = 0;
             info = Lbl(infoRow, "", "ae-note");
-            info.style.flexGrow = 1; info.style.flexShrink = 1; info.style.marginTop = 3; info.style.marginBottom = 2;
+            info.AddToClassList("ae-info");
             BuildXfBar(main);
 
             // 타임라인 조작
@@ -485,14 +485,7 @@ namespace Mori.Client
             opt.style.marginLeft = StyleKeyword.Auto;
             opt.style.alignSelf = Align.FlexEnd;
             // 타임라인 칸 위 테두리에 빨판상어처럼 붙은 꼬리표 모양(아래 테두리 · 아래 모서리 없음)
-            foreach (var b in opt.Children())
-            {
-                var bs = b.style;
-                bs.marginBottom = 0;
-                bs.borderBottomWidth = 0;
-                bs.borderBottomLeftRadius = bs.borderBottomRightRadius = 0;
-                bs.borderTopLeftRadius = bs.borderTopRightRadius = 6;
-            }
+            opt.AddToClassList("ae-pin-tab");             // 단추 모양은 MoriStage.uss
 
 
             // ── 파일 열기 창(2026/11/30 — 시안 FileOpen 그대로): 머리 줄(제목 · 찾기 · 가져오기 · 폴더 열기 · 닫기)
@@ -606,16 +599,7 @@ namespace Mori.Client
             // 2026/11/30 : 파일 · 프레임 · 레이어 · 크기 알림은 그림 칸 오른쪽 아래 구석에 얹음(줄 하나 차지하지 않게)
             // 2026/11/30 : 파일 · 프레임 · 레이어 · 크기 알림은 도트 편집기 바깥 테두리 쪽 맨 아래 · 오른쪽 정렬(한 줄)
             status = Lbl(infoRow, "", "ae-status");
-            {
-                var ss = status.style;
-                ss.flexShrink = 1; ss.maxWidth = Length.Percent(70);
-                ss.marginTop = 0; ss.marginLeft = 8; ss.marginRight = 6; ss.minHeight = 0;
-                ss.paddingLeft = ss.paddingRight = 8; ss.paddingTop = 2; ss.paddingBottom = 3;
-                ss.backgroundColor = new Color(0.039f, 0.043f, 0.063f);     // 그림 칸과 같은 바탕 — 이어 붙은 꼬리표
-                ss.borderBottomLeftRadius = ss.borderBottomRightRadius = 6;
-                ss.whiteSpace = WhiteSpace.NoWrap; ss.overflow = Overflow.Hidden; ss.textOverflow = TextOverflow.Ellipsis;
-                ss.unityTextAlign = TextAnchor.MiddleRight;
-            }
+            status.AddToClassList("ae-status--tag");      // 그림 칸 아래에 붙은 꼬리표 모양(MoriStage.uss)
             LoadKeys();
         }
 

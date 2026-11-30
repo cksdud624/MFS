@@ -15,15 +15,8 @@ namespace Mori.Client
         VisualElement Menu(VisualElement bar, string label)
         {
             var panel = El(Root, "ae-col");
-            panel.style.position = Position.Absolute;
+            panel.AddToClassList("ae-menu-pop");        // 모양은 MoriStage.uss
             panel.style.display = DisplayStyle.None;
-            panel.style.backgroundColor = new Color(0.086f, 0.102f, 0.141f, 0.99f);
-            panel.style.borderTopWidth = panel.style.borderBottomWidth = panel.style.borderLeftWidth = panel.style.borderRightWidth = 1;
-            var bc = new Color(0.36f, 0.41f, 0.52f);
-            panel.style.borderTopColor = panel.style.borderBottomColor = panel.style.borderLeftColor = panel.style.borderRightColor = bc;
-            panel.style.borderTopLeftRadius = panel.style.borderTopRightRadius = panel.style.borderBottomLeftRadius = panel.style.borderBottomRightRadius = 6;
-            panel.style.paddingTop = panel.style.paddingBottom = panel.style.paddingLeft = panel.style.paddingRight = 4;
-            panel.style.minWidth = 220;
             Button trigger = null;
             trigger = Btn(bar, label + " ▾", null);
             trigger.AddToClassList("wb-menu");
@@ -100,24 +93,12 @@ namespace Mori.Client
         void BuildColorWindow()
         {
             colorWin = new VisualElement { name = "color-window" };
-            var st = colorWin.style;
-            st.position = Position.Absolute;
-            st.backgroundColor = new Color(0.071f, 0.082f, 0.114f, 0.98f);
-            st.borderTopWidth = st.borderBottomWidth = st.borderLeftWidth = st.borderRightWidth = 1;
-            var bc = new Color(0.23f, 0.26f, 0.34f);
-            st.borderTopColor = st.borderBottomColor = st.borderLeftColor = st.borderRightColor = bc;
-            st.borderTopLeftRadius = st.borderTopRightRadius = st.borderBottomLeftRadius = st.borderBottomRightRadius = 6;
-            st.paddingLeft = st.paddingRight = 6; st.paddingBottom = 4;
-            st.flexDirection = FlexDirection.Column;
+            colorWin.AddToClassList("ae-cwin");          // 모양은 MoriStage.uss
             var head = new VisualElement();
-            head.style.flexDirection = FlexDirection.Row;
-            head.style.alignItems = Align.Center;
-            head.style.minHeight = 30;
+            head.AddToClassList("ae-cwin-hd");
             colorWin.Add(head);
             var grip = new Label("컬러  ·  여기를 끌어서 옮기기");
-            grip.AddToClassList("ae-k");
-            grip.style.flexGrow = 1;
-            grip.style.color = new Color(0.66f, 0.7f, 0.78f);
+            grip.AddToClassList("ae-k"); grip.AddToClassList("ae-cwin-grip");
             head.Add(grip);
             Btn(head, "처음 자리", ResetColorPos, "처음 자리로 되돌리기");
             colorMinBtn = Btn(head, "접기", () => SetColorMin(!colorMin), "접기 · 펴기");
