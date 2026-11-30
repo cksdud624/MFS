@@ -1701,4 +1701,27 @@ namespace Mori.Client
             }
         }
     }
+
+    // 2026/11/30 정리 1묶음: 프리팹 탭(FxPanel.cs)을 지우면서 연출 탭이 쓰는 이 도우미만 여기로 옮김
+    /// <summary>작업실 시험 재생의 기준점: 순간 이름으로 쓰는 쪽 · 맞는 쪽 · 타격 지점을 그럴듯하게.</summary>
+    public static class FxTest
+    {
+        public static MoriFx.FxCtx Ctx(StageWorld w, string key)
+        {
+            bool hero = PrefabFx.HeroSide(key);
+            var self = hero ? (w.Hero.X, w.Hero.Y) : (w.Foe.X, w.Foe.Y);
+            var other = hero ? (w.Foe.X, w.Foe.Y) : (w.Hero.X, w.Hero.Y);
+            bool hitAt = key.StartsWith("counter.") || key.StartsWith("foe.hit") || key == "map.strike";
+            double hx = hitAt ? (self.Item1 + other.Item1) / 2 : self.Item1;
+            double hy = hitAt ? Math.Max(self.Item2, other.Item2) + 1 : self.Item2;
+            if (key.StartsWith("hero.hit.")) { var hb = w.Foe.Hurtbox; hx = hb.Cx; hy = hb.Cy; }          // 적중: 결투자 몸 가운데
+            else if (key.StartsWith("hero.slash") || key.StartsWith("hero.mech"))
+            {
+                var ab = w.Hero.AttackBox(Mathf.Clamp(key[key.Length - 1] - '0', 1, 3));                    // 휘두름: 공격 판정 가운데
+                hx = ab.Cx; hy = ab.Cy;
+            }
+            int face = hero ? w.Hero.Facing : w.Foe.Facing;
+            return PrefabFx.Ctx(w, hero, hx, hy, face);
+        }
+    }
 }

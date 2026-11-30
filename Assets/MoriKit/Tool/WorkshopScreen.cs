@@ -31,30 +31,13 @@ namespace Mori.Client
             ("평지 끝없이", 400 * FightUnit.S, "지형 없는 평지 · 천장 뚫림 · 기본 결투장의 약 13배 — 벽을 거의 만날 일 없음(이동 · 점프 모션 확인용)"),
         };
         int mapIdx = Mathf.Clamp(PlayerPrefs.GetInt("mori.kit.map", 0), 0, MAPS.Length - 1);
-        readonly List<(float s, Button b)> zoomBtns = new List<(float, Button)>();
-        TunePanel tune;                                  // F2 전투 튜닝 패널(Mori 와 같음)
-        PreviewHud hud;
         float overT;                                     // 결투가 끝난(K.O.) 뒤 흐른 시간 → 잠시 뒤 처음 위치로
         /// <summary>미리보기가 조작을 가짐(실제 플레이처럼 움직이기). 편집기를 누르면 편집기로 돌아감.</summary>
         bool play;
         bool freeMode = true;
-        readonly FxPanel fx;
         readonly CardPanel cards;
         int tab;
-        Button freeBtn;
         bool foeActive;
-        Button allyBtn;
-
-        void ToggleAlly()
-        {
-            var t = TuneStore.Current;
-            t.AllyOn = t.AllyOn >= 0.5 ? 0 : 1;
-            if (t.AllyOn >= 0.5 && world != null) world.D.A.Snap(world.D.P, world.D.E);     // 켤 때 플레이어 뒤에 바로 섬
-            allyBtn.EnableInClassList("ae-btn--on", t.AllyOn >= 0.5);
-            if (!TuneStore.Save(out string err)) Debug.LogWarning("[Mori] 저격수 설정 저장 실패: " + err);
-            tune?.RefreshValues();
-            note.text = t.AllyOn >= 0.5 ? "저격수 켬 — 기계 공격을 동료가 쏴요(실험)" : "저격수 끔 — 기계 공격은 예전처럼 플레이어 판정";
-        }
         readonly List<ActInput.Press> presses = new List<ActInput.Press>();
         public bool IsOpen { get; private set; }
         //2026/11/30 : 미리보기 = 실제 전투 화면 (메인 카메라를 미리보기 칸에 그린다). 킷 결투장은 숨기고 계산도 멈춘다
@@ -187,9 +170,6 @@ namespace Mori.Client
         Mori.Core.Rhythm.RhythmChart chart;
         string chartName = ChartStore.TEST;
         bool musicOn = PlayerPrefs.GetInt("mori.kit.music", 1) == 1;     // 끄면 소리만 없음(박자 시계는 그대로)
-        readonly Button musicBtn;
-        readonly DropdownField songDd;
-        readonly ChartEditor notes;                      // 노트 에디터(Mori 에서 옮김) — 작업실 왼쪽을 덮음
 
         public WorkshopScreen(VisualElement root, AudioHub audio)
         {
@@ -204,24 +184,13 @@ namespace Mori.Client
             var body = new VisualElement(); body.AddToClassList("ws-body"); el.Add(body);
             var left = new VisualElement(); left.AddToClassList("ws-left"); body.Add(left);
             editor = new SpriteEditor(left, true);
-            editor.OnFocus = () => { ReleaseTune(); SetPlay(false); };
-            notes = new ChartEditor(audio, left);
-            notes.OnPlay = c => { UseChart(c, null); SetPlay(true); };
-            notes.OnClosed = () => { RefreshSongs(); if (IsOpen) editor.Root.Focus(); };
+            editor.OnFocus = () => SetPlay(false);
 
             var right = new VisualElement(); right.AddToClassList("ws-right"); body.Add(right);
             var pr = new VisualElement(); pr.AddToClassList("ae-wrap"); right.Add(pr);
             var pl = new Label("미리보기"); pl.AddToClassList("ae-sec"); pr.Add(pl);
-            foreach (var s in new[] { 1f, 1.5f, 2f, 3f })
-            {
-                float ss = s;
-                var b = new Button(() => { pvScale = ss; PlayerPrefs.SetFloat("mori.kit.pvScale", ss); ApplyScale(); })
-                { text = $"{s:0.#}×", tooltip = "미리보기 카메라 확대 — 1× = 게임 카메라 넓이 · 플레이어를 따라가며 확대(도트를 크게 보기)" };
-                b.AddToClassList("ae-btn"); pr.Add(b); zoomBtns.Add((ss, b));
-            }
             fullBtn = new Button(() => SetFull(!full)) { text = "전체화면 F4", tooltip = "F4 = 전체화면 + 바로 조작 · 다시 F4 = 돌아와서 도트 편집기로(Esc 도)" }; fullBtn.AddToClassList("ae-btn"); pr.Add(fullBtn); var toGame = new Button(() => { SaveAll(); KitRoot.Main?.SetVisible(false); }) { text = "게임으로 F10", tooltip = "킷을 숨기고 실제 게임으로 돌아가요(그리던 그림은 저장 · 결투자 멈춤은 풀림). F10 을 다시 누르면 보던 그대로 작업실이 열려요" }; toGame.AddToClassList("ae-btn"); pr.Add(toGame);
             var sw = new Button(() => { if (realView) { RealFx.SwapSides?.Invoke(); return; } if (world == null) return; (world.Hero.X, world.Foe.X) = (world.Foe.X, world.Hero.X); Face(); }) { text = "자리 바꾸기" }; sw.AddToClassList("ae-btn"); pr.Add(sw);
-            var rs = new Button(Reset) { text = "처음 위치로" }; rs.AddToClassList("ae-btn"); pr.Add(rs);
             foeBtn = new Button(() =>
             {
                 if (realView)
@@ -234,89 +203,19 @@ namespace Mori.Client
                 }
                 foeActive = !foeActive; if (world != null) world.D.Dummy = !foeActive; foeBtn.EnableInClassList("ae-btn--on", foeActive); }) { text = "결투자 공격", tooltip = "끄면 허수아비(맞기만 함), 켜면 실제 결투처럼 공격" };
             foeBtn.AddToClassList("ae-btn"); pr.Add(foeBtn);
-            // 저격수(동료) 실험 기능 켜기 · 끄기 — 전투 튜닝 ‘동료(기계) › 켬’ 과 같은 값(바로 저장)
-            allyBtn = new Button(ToggleAlly) { text = "저격수(실험)", tooltip = "기계 공격을 맡는 동료 저격수 켜기 · 끄기 — 실험 기능이라 기본 끔. 끄면 예전처럼 기계 공격이 플레이어 판정 그대로(F2 › 동료(기계) › 켬과 같은 값)" };
-            allyBtn.AddToClassList("ae-btn"); allyBtn.EnableInClassList("ae-btn--on", TuneStore.Current.AllyOn >= 0.5); pr.Add(allyBtn);
-            freeBtn = new Button(() => { freeMode = !freeMode; freeBtn.EnableInClassList("ae-btn--on", freeMode); })
-            { text = "쿨타임 없음", tooltip = "작업실은 테스트 환경 — 켜면(기본) 대쉬 · 카운터 충전 횟수 · 쿨타임 없이 계속 쓰고, 플레이어 체력도 바닥나지 않아요. 끄면 실제 게임 수치 그대로." };
-            freeBtn.AddToClassList("ae-btn"); freeBtn.AddToClassList("ae-btn--on"); pr.Add(freeBtn);
-            // 곡: 결투는 이 곡의 박자로(결투자 패턴 · 맵 패턴 · 예고음) — 오디오 시계 기준, 마디 단위로 되풀이
-            var songRow = new VisualElement(); songRow.AddToClassList("ae-wrap"); right.Add(songRow);
-            var sl = new Label("곡"); sl.AddToClassList("ae-k"); songRow.Add(sl);
-            songDd = new DropdownField { tooltip = "결투 곡(차트) — 노트 에디터에서 저장한 차트가 여기 나와요" };
-            songDd.AddToClassList("dd"); songDd.style.minWidth = 180;
-            songDd.RegisterValueChangedCallback(e => { if (e.newValue != null && e.newValue != e.previousValue) LoadSong(e.newValue); });
-            songRow.Add(songDd);
-            musicBtn = new Button(() => { musicOn = !musicOn; PlayerPrefs.SetInt("mori.kit.music", musicOn ? 1 : 0); ApplyVol(); }) { tooltip = "곡 소리 켜기 · 끄기 — 꺼도 박자 시계는 그대로 흘러요(결투자 패턴 박자 유지)" };
-            musicBtn.AddToClassList("ae-btn"); songRow.Add(musicBtn);
-            var nb = new Button(OpenNotes) { text = "노트 에디터", tooltip = "곡을 넣고 BPM · 박자 · 노트를 편집 — ▶ 미리보기로 플레이 = 이 미리보기 결투를 그 곡으로 바로" };
-            nb.AddToClassList("ae-btn"); songRow.Add(nb);
-            // 배경 프리셋: 게임 배경 · 밝은 배경 · 흰색(그림 확인용)
-            var bgRow = new VisualElement(); bgRow.AddToClassList("ae-wrap"); right.Add(bgRow);
-            var bgl = new Label("배경"); bgl.AddToClassList("ae-k"); bgRow.Add(bgl);
-            var bgBtns = new List<Button>();
-            foreach (var (n, v) in new[] { ("게임", 0), ("밝은 배경", 1), ("흰색", 2) })
-            {
-                int vv = v;
-                var b = new Button(() =>
-                {
-                    field.BgPreset = vv;
-                    for (int i = 0; i < bgBtns.Count; i++) bgBtns[i].EnableInClassList("ae-btn--on", i == vv);
-                }) { text = n };
-                b.AddToClassList("ae-btn"); bgRow.Add(b); bgBtns.Add(b);
-            }
-            bgBtns[0].AddToClassList("ae-btn--on");
-            // 맵: 기본 결투장(기둥 · 발판 · 천장) 또는 자유 평지(바닥만 · 천장 뚫림) — 바꾸면 처음부터
-            var mapRow = new VisualElement(); mapRow.AddToClassList("ae-wrap"); right.Add(mapRow);
-            var ml = new Label("맵"); ml.AddToClassList("ae-k"); mapRow.Add(ml);
-            var mapBtns = new List<Button>();
-            for (int i = 0; i < MAPS.Length; i++)
-            {
-                int ii = i;
-                var b = new Button(() =>
-                {
-                    mapIdx = ii; PlayerPrefs.SetInt("mori.kit.map", ii);
-                    for (int j = 0; j < mapBtns.Count; j++) mapBtns[j].EnableInClassList("ae-btn--on", j == ii);
-                    Reset();
-                }) { text = MAPS[i].name, tooltip = MAPS[i].tip };
-                b.AddToClassList("ae-btn"); mapRow.Add(b); mapBtns.Add(b);
-            }
-            mapBtns[mapIdx].AddToClassList("ae-btn--on");
-            // 표시: Mori 결투 화면의 정보 · 연출을 항목마다 켜고 끄기
-            var showRow = new VisualElement(); showRow.AddToClassList("ae-wrap"); right.Add(showRow);
-            var shl = new Label("표시"); shl.AddToClassList("ae-k"); showRow.Add(shl);
-            var showBtns = new List<(string id, Button b)>();
-            void SyncShow() { foreach (var (id, b) in showBtns) b.EnableInClassList("ae-btn--on", PreviewHud.On(id)); }
-            foreach (var (id, name, tip, _) in PreviewHud.TOGGLES)
-            {
-                string iid = id;
-                var b = new Button(() => { PreviewHud.Set(iid, !PreviewHud.On(iid)); SyncShow(); }) { text = name, tooltip = tip + " — 켜기 · 끄기" };
-                b.AddToClassList("ae-btn");
-                showRow.Add(b); showBtns.Add((id, b));
-            }
-            var allOn = new Button(() => { foreach (var t in PreviewHud.TOGGLES) PreviewHud.Set(t.id, true); SyncShow(); }) { text = "모두 켜기", tooltip = "표시 항목 전부 켜기(판정 상자 포함)" };
-            allOn.AddToClassList("ae-btn"); showRow.Add(allOn);
-            var allOff = new Button(() => { foreach (var t in PreviewHud.TOGGLES) PreviewHud.Set(t.id, false); SyncShow(); }) { text = "모두 끄기", tooltip = "그림만 보기 — 표시 항목 전부 끄기" };
-            allOff.AddToClassList("ae-btn"); showRow.Add(allOff);
-            SyncShow();
 
             ctl = new Label(""); ctl.AddToClassList("ws-ctl"); right.Add(ctl);
             previewHost = new VisualElement { focusable = true }; previewHost.AddToClassList("ws-preview"); right.Add(previewHost);
             field = new StageField();
             stageView = new StageView(field);
             previewHost.Add(stageView);   // 결투와 같은 후처리
-            hud = new PreviewHud();                  // Mori 결투 화면 정보 · 연출(글자 · 이펙트 · 체력 · 콤보 …)
-            previewHost.Add(hud.Root);
             //2026/11/30 : 실제 전투 화면을 칸 위에 깐다. 킷 결투장 그림 · 화면 정보는 숨긴다(지우지 않음 — 연출 · 프리팹 미리보기가 아직 쓴다)
             gameView = new RealGameView();
             previewHost.Add(gameView.Image);
             stageView.style.display = DisplayStyle.None;
-            hud.Root.style.display = DisplayStyle.None;
             if (realView)
             {
                 // 2026/11/30 정리 1단계: 숨겨 둔 킷 결투장에만 듣는 단추는 숨긴다(코드는 그대로 — 2단계에서 목록 보고 지움)
-                foreach (var (_, zb) in zoomBtns) zb.style.display = DisplayStyle.None;
-                foreach (var hideEl in new VisualElement[] { rs, allyBtn, freeBtn, songRow, bgRow, mapRow, showRow }) hideEl.style.display = DisplayStyle.None;
                 sw.tooltip = "실제 플레이어와 결투자 자리를 맞바꿔요(서로 마주 보게)";
                 foeBtn.text = "결투자 멈춤";
                 foeBtn.tooltip = "켜면 실제 결투자가 패턴을 멈추고 서 있어요 · 끄면 다시 움직여요(킷을 숨기면 저절로 꺼져요)";
@@ -377,68 +276,38 @@ namespace Mori.Client
                 return new Rect(rb.x - hostB.x, sb.y - hostB.y, rb.width, 0f);
             });
             var tb = new VisualElement(); tb.AddToClassList("ws-tune"); sv.Add(tb);
-            var fxHost = new VisualElement(); sv.Add(fxHost);
-            fx = new FxPanel(fxHost, () => world, () => field);
             var cardHost = new VisualElement(); sv.Add(cardHost);
             cards = new CardPanel(cardHost, () => world, () => field, () => play);
             RealFx.Install();                        // 2026/11/30 : 실제 게임 연출 재생기에도 빠른 조율 값을 입힌다
-            Button tabSize = null, tabFx = null, tabCard = null;
+            Button tabSize = null, tabCard = null;
             void Tab(int k)
             {
                 tab = k;
                 tb.style.display = k == 0 ? DisplayStyle.Flex : DisplayStyle.None;
-                fxHost.style.display = k == 2 ? DisplayStyle.Flex : DisplayStyle.None;
                 cardHost.style.display = k == 3 ? DisplayStyle.Flex : DisplayStyle.None;
                 sv.EnableInClassList("ws-tunesv--tall", k == 3);      // 연출 칸은 시간표 · 수치가 많아 더 높게
-                tabSize.EnableInClassList("ae-btn--on", k == 0); tabFx.EnableInClassList("ae-btn--on", k == 2); tabCard.EnableInClassList("ae-btn--on", k == 3);
-                if (k == 2) fx.Rebuild();
+                tabSize.EnableInClassList("ae-btn--on", k == 0); tabCard.EnableInClassList("ae-btn--on", k == 3);
                 if (k == 3) cards.Rebuild();
             }
             tabSize = new Button(() => Tab(0)) { text = "그림 크기", tooltip = "1U = px(PPU) · 내리기 · 보이는 크기 배율" }; tabSize.AddToClassList("ae-btn"); tabs.Add(tabSize);
-            tabFx = new Button(() => Tab(2)) { text = "프리팹", tooltip = "다른 프로젝트에서 가져온 3D · 파티클 프리팹을 순간(대쉬 · 공격 · 카운터 …)마다 붙이기" }; tabFx.AddToClassList("ae-btn"); tabs.Add(tabFx);
             tabCard = new Button(() => Tab(3)) { text = "연출", tooltip = "연출 카드: 순간마다 이펙트 · 그림 · 히트스톱 · 흔들림 · 줌 · 섬광을 시간표로(프레임 단위)" }; tabCard.AddToClassList("ae-btn"); tabs.Add(tabCard);
             Tab(0);
             PpuRow(tb);
             ppuRowEl = tb[tb.childCount - 1];
-            int stageOnlyFrom = tb.childCount;      // 이 아래(내리기 · 배율 · 방향)는 숨겨 둔 킷 결투장 그림에만 들음
-            Tune(tb, "플레이어 아래로 내리기(U)", () => TuneStore.Current.HeroImgDown, v => TuneStore.Current.HeroImgDown = v, 0.01);
-            Tune(tb, "결투자 아래로 내리기(U)", () => TuneStore.Current.FoeImgDown, v => TuneStore.Current.FoeImgDown = v, 0.01);
-            Tune(tb, "넓이 배율 따라가기(0 ~ 1)", () => TuneStore.Current.ImgFollowZoom, v => TuneStore.Current.ImgFollowZoom = Math.Max(0, Math.Min(1, v)), 0.05);
-            Tune(tb, "그림 크기 배율 · 전체(배)", () => TuneStore.Current.ImgScaleAll, v => TuneStore.Current.ImgScaleAll = Math.Max(0.1, v), 0.05);
-            Tune(tb, "플레이어 그림 배율(배)", () => TuneStore.Current.ImgScaleHero, v => TuneStore.Current.ImgScaleHero = Math.Max(0.1, v), 0.05);
-            Tune(tb, "결투자 그림 배율(배)", () => TuneStore.Current.ImgScaleFoe, v => TuneStore.Current.ImgScaleFoe = Math.Max(0.1, v), 0.05);
-            Tune(tb, "그림이 보는 방향(1 오른쪽 · 0 왼쪽)", () => TuneStore.Current.ImgFaceRight, v => TuneStore.Current.ImgFaceRight = v >= 0.5 ? 1 : 0, 1);
             if (realView)
             {
-                for (int i = stageOnlyFrom; i < tb.childCount; i++) tb[i].style.display = DisplayStyle.None;
                 tbNote = new Label("1U = px(PPU) 는 메인 클립 내보내기 크기에 쓰여요. 실제 게임의 그림 크기 · 위치는 메인 클립이 정해요.");
                 tbNote.AddToClassList("ae-note"); tbNote.style.whiteSpace = WhiteSpace.Normal; tb.Add(tbNote);
             }
             note = new Label(""); note.AddToClassList("ae-note"); right.Add(note);
-            if (realView) LayoutRight(right, pr, pl, sw, toGame, uiRow, () => SyncUi(), tabs, sv, tb, tabSize, tabFx, tabCard);
-
-            // F2 = 전투 튜닝 패널(Mori 결투 화면과 같은 것) — 작업실 위에 뜸
-            tune = new TunePanel(el);
-            // 제어권은 한 곳에만: 튜닝 패널을 누르면 패널(결투 · 곡 멈춤, 편집기 단축키 끔) · 미리보기를 누르면 미리보기 · 편집기를 누르면 편집기
-            tune.OnFocus = () =>
-            {
-                if (tuneCtl) return;
-                SetPlay(false);
-                tuneCtl = true; tune.SetCtl(true);
-                ctl.text = "튜닝 패널 조작 중 — 키보드는 패널로. 미리보기를 누르면 다시 조작(F4 도), 편집기를 누르면 편집으로.";
-            };
-            tune.OnHidden = () => { if (!tuneCtl) return; ReleaseTune(); if (IsOpen && !play) editor.Root.Focus(); };
-            tune.OnVolume = ApplyVol;                // 소리 탭 음량 → 음악 켬/끔과 함께 다시 적용
-            hud.OnStage = rage => audio.Play(Synth.SfxGate, 0.9f, rage ? 0.6f : 1f);      // 2단계 · 격노 전환음
-            tune.OnForceMap = k => { var d = world?.D; if (d != null && d.CurMap == MapKind.None && !d.Over) d.ForceMap(k); };
-            tune.CurrentDuel = () => world?.D;
+            if (realView) LayoutRight(right, pr, pl, sw, toGame, uiRow, () => SyncUi(), tabs, sv, tb, tabSize, tabCard);
         }
 
         // ───────── 오른쪽 칸 (2026/11/30 — 시안 ‘작업실 재구성’ 그대로) ─────────
         //  머리 줄: 미리보기 · 게임 UI ▾ · 결투자 ▾ · 전체화면 F4 · 게임으로 (F10)
         //  미리보기(16:9 액자, 안내 문장은 왼쪽 위에 얹음) → 바로 아래 붙은 탭 ‘이 그림 · 연출 · 프리팹’ → 탭 몸통(한 장의 면)
         void LayoutRight(VisualElement right, VisualElement pr, Label pl, Button sw, Button toGame, VisualElement uiRow, Action syncUi,
-            VisualElement tabs, ScrollView sv, VisualElement tb, Button tabSize, Button tabFx, Button tabCard)
+            VisualElement tabs, ScrollView sv, VisualElement tb, Button tabSize, Button tabCard)
         {
             right.AddToClassList("ws-right--panel");
             pr.RemoveFromClassList("ae-wrap"); pr.AddToClassList("ws-hd"); pr.AddToClassList("wb-bar");
@@ -471,11 +340,7 @@ namespace Mori.Client
             tabs.RemoveFromClassList("ae-wrap"); tabs.AddToClassList("ws-tabs");
             tabSize.text = "이 그림";
             tabSize.tooltip = "지금 연 그림 종류에 맞는 설정만 — 압축 패턴이면 지나가기 · 시간 · 빠르기 · 초당 프레임, 캐릭터 동작이면 그림 크기(PPU)";
-            tabs.Remove(tabFx); tabs.Add(tabFx);
-            foreach (var b in new[] { tabSize, tabCard, tabFx }) b.AddToClassList("ws-tab");
-            // 2026/11/30 : ‘프리팹’ 탭은 숨김 — 실제 게임은 연출 카드만 읽고, 프리팹 붙이기는 연출 탭 이펙트 칸이 다 함(역할 중복).
-            //   예전 연결(prefabs.json: 검기 1타 · Attack)은 연출 카드 hero.slash1(Attack A, 다듬은 값)로 이미 옮겨져 있음. 코드 · 파일은 그대로(지우기는 목록 승인 뒤)
-            tabFx.style.display = DisplayStyle.None;
+            foreach (var b in new[] { tabSize, tabCard }) b.AddToClassList("ws-tab");
             sv.AddToClassList("ws-tabbody");
             // 이 그림: 종류 안내 → 압축 패턴 설정 → 그림 크기 → 도움말
             kindLbl = new Label(); kindLbl.AddToClassList("ws-kind"); tb.Insert(0, kindLbl);
@@ -593,7 +458,6 @@ namespace Mori.Client
             // 미리보기 확대 = 카메라를 다가가게(그림이 흐려지거나 잘리지 않고, 카메라가 플레이어를 따라감)
             field.style.scale = new Scale(Vector3.one);
             if (world != null) world.ViewZoom = pvScale;
-            foreach (var (s, b) in zoomBtns) b.EnableInClassList("ae-btn--on", Mathf.Approximately(s, pvScale));
         }
 
         void Face()
@@ -612,26 +476,16 @@ namespace Mori.Client
             if (d.PlayerHp < d.MaxPlayerHp * 0.25) d.PlayerHp = d.MaxPlayerHp;
         }
 
-        /// <summary>튜닝 패널이 제어권을 가지고 있음(키보드 → 패널).</summary>
-        bool tuneCtl;
-
-        void ReleaseTune()
-        {
-            if (!tuneCtl) return;
-            tuneCtl = false; tune.SetCtl(false);
-            if (!play) ctl.text = "미리보기를 누르면 실제 플레이처럼 조작할 수 있어요.";
-        }
 
         void SetPlay(bool on)
         {
-            if (on) ReleaseTune();                    // 미리보기로 제어권이 오면 패널은 놓음
             editor.KeysOff = on;
             if (on) previewHost.Focus();             // 미리보기를 누를 때마다 키는 미리보기로
             if (play == on) return;
             play = on;
             editor.KeysOff = on;                     // 미리보기 조작 중엔 편집기 단축키 끔
             // 곡 · 결투 시계는 조작하는 동안만 흐름 — 조작을 끝내면 멈췄다가 다음 조작 때 그 자리부터 이어서
-            if (on && clip != null && !notes.IsOpen) StartAt(t);
+            if (on && clip != null) StartAt(t);
             else if (!on) StopClock();
             previewHost.EnableInClassList("ws-preview--on", on);
             if (on) { previewHost.Focus(); ActInput.Clear(); }
@@ -655,8 +509,7 @@ namespace Mori.Client
             t = 0;
             overT = 0;
             lastCue = -1;
-            hud?.Reset(world);
-            if (play && clip != null && !notes.IsOpen) StartAt(0);      // 조작 중이면 곡도 처음부터
+            if (play && clip != null) StartAt(0);      // 조작 중이면 곡도 처음부터
             else StopClock();
         }
 
@@ -698,7 +551,6 @@ namespace Mori.Client
                 previewHost.AddToClassList("ws-preview--full");
                 fullExit.style.display = DisplayStyle.Flex;
                 fullExit.BringToFront();
-                if (tune.IsOpen) tune.Show();          // 튜닝 패널은 전체화면 위에
             }
             else
             {
@@ -712,8 +564,6 @@ namespace Mori.Client
 
         public void Back()
         {
-            if (tune.IsOpen) { tune.Hide(); return; }
-            if (notes.IsOpen) { notes.Back(); return; }
             if (full) { ExitFull(); return; }
             if (play) { SetPlay(false); editor.Root.Focus(); return; }
             if (editor.BackHandled()) return;          // 단축키 바꾸는 중 · 단축키 창
@@ -727,19 +577,6 @@ namespace Mori.Client
         bool audioClock, swapQueued;
         AudioSource curSrc, pendingSrc;
 
-        void RefreshSongs()
-        {
-            var names = new List<string> { ChartStore.TEST };
-            names.AddRange(ChartStore.List());
-            songDd.choices = names;
-            songDd.SetValueWithoutNotify(chartName != null && names.Contains(chartName) ? chartName : names[0]);
-        }
-
-        void LoadSong(string name)
-        {
-            try { UseChart(ChartStore.Load(name), name); }
-            catch (Exception e) { note.text = "곡을 열지 못했어요: " + e.Message; }
-        }
 
         /// <summary>이 차트로 결투를 처음부터(노트 에디터의 ▶ 미리보기로 플레이도 여기로).</summary>
         void UseChart(Mori.Core.Rhythm.RhythmChart c, string name)
@@ -749,8 +586,6 @@ namespace Mori.Client
             chart = c;
             chartName = name;
             if (name != null && KitRoot.Settings.RhythmChart != name) { KitRoot.Settings.RhythmChart = name; KitRoot.Settings.Save(); }     // 다음에 켜도 이 차트로
-            if (name != null) songDd.SetValueWithoutNotify(name);
-            else songDd.SetValueWithoutNotify((string.IsNullOrWhiteSpace(c.Title) ? "에디터 차트" : c.Title) + " (저장 전)");
             StopClock();
             Reset();
             LoadClip();
@@ -761,7 +596,7 @@ namespace Mori.Client
         {
             if (chart == null) return;
             string want = chart.Audio;
-            if (clip != null && clipFor == want) { SetLoop(); if (play && !notes.IsOpen) StartAt(t); return; }
+            if (clip != null && clipFor == want) { SetLoop(); if (play) StartAt(t); return; }
             clip = null; clipFor = want;
             AudioHub.Load(want, (cl, err) =>
             {
@@ -769,7 +604,7 @@ namespace Mori.Client
                 if (cl == null) { note.text = "곡을 불러오지 못했어요: " + err; return; }
                 clip = cl;
                 SetLoop();
-                if (play && !notes.IsOpen) StartAt(t);
+                if (play) StartAt(t);
             });
         }
 
@@ -849,21 +684,11 @@ namespace Mori.Client
         /// <summary>음악 켬/끔 = 소리만(시계는 계속).</summary>
         void ApplyVol()
         {
-            musicBtn.text = musicOn ? "음악 켬" : "음악 끔";
-            musicBtn.EnableInClassList("ae-btn--on", musicOn);
             float v = musicOn ? audio.MusicVol : 0;
             if (audio.Music != null) audio.Music.volume = v;
             if (audio.Loop != null) audio.Loop.volume = v;
         }
 
-        /// <summary>노트 에디터 열기: 미리보기 결투는 멈추고 곡은 에디터가 씀.</summary>
-        void OpenNotes()
-        {
-            SetPlay(false);
-            SetFull(false);
-            StopClock();
-            notes.Show();
-        }
 
         /// <summary>예고음: 결투자 타격 1박 전마다 ‘딱’(카운터 가능한 근접은 낮게, 피해야 하는 공격은 높게). F2 ▸ 소리에서 끌 수 있다.</summary>
         double lastCue = -1;
@@ -989,7 +814,6 @@ namespace Mori.Client
                 catch (Exception) { try { chart = ChartStore.Load(ChartStore.TEST); chartName = ChartStore.TEST; } catch (Exception e) { note.text = "테스트 곡을 열지 못했어요: " + e.Message; } }
                 chart?.Notes.RemoveAll(x => x.K == Mori.Core.Rhythm.Lane.FINISH);
             }
-            RefreshSongs();
             ApplyVol();
             Reset();
             LoadClip();
@@ -1007,9 +831,7 @@ namespace Mori.Client
             gameView?.Release();
             SetPlay(false);
             SetFull(false);
-            tune.Hide();
             editor.Hide();
-            notes.Hide();
             StopClock();
             if (audio.Music != null) audio.Music.loop = false;
             IsOpen = false;
@@ -1028,25 +850,14 @@ namespace Mori.Client
         public void OnUpdate(float dt)
         {
             TickHats();
-            if (allyBtn != null) allyBtn.EnableInClassList("ae-btn--on", TuneStore.Current.AllyOn >= 0.5);     // F2 에서 바꿔도 버튼이 따라감
             if (!IsOpen) return;
-            if (notes.IsOpen)
-            {
-                // 노트 에디터가 열린 동안: 에디터만(미리보기 결투 · 도트 편집기는 멈춤)
-                editor.KeysOff = true;
-                notes.OnUpdate(dt);
-                return;
-            }
             // F2 = 튜닝 패널 · F4 = 전체화면 조작 켜고 끄기(값 입력 중엔 무시)
-            bool typing = tune.Typing || editor.TextFocus || ExternalTyping;
-            if (!typing && !realView && Keys.Down(Keys.K.F2)) tune.Toggle();      // 실제 전투 화면에선 킷 결투 튜닝을 열지 않음(수치는 작업 오버레이 ‘수치 조절’)
+            bool typing = editor.TextFocus || ExternalTyping;
             if (!typing && Keys.Down(Keys.K.F4)) ToggleF4();
             if (!typing && !realView && Keys.Down(Keys.K.F5)) { Reset(); note.text = "F5 — 처음부터 다시"; }      // 결투 · 곡 처음부터
-            tune.Tick();
-            editor.KeysOff = play || tune.Typing || tuneCtl || ExternalTyping;      // 미리보기 조작 · 튜닝 패널 조작 · 오버레이 글 입력 중엔 편집기 단축키 끔
+            editor.KeysOff = play || ExternalTyping;      // 미리보기 조작 · 튜닝 패널 조작 · 오버레이 글 입력 중엔 편집기 단축키 끔
             ArtLib.Tick(Time.unscaledDeltaTime);   // 2026/11/30 : 그림 폴더 읽기 — 킷 결투장을 숨겨도(실제 전투 화면) 계속(파일 열기 미리 그림 · 결투자 그림)
             editor.Tick(dt);
-            fx.Tick();
             RealFx.Enabled = realView;               // 2026/11/30 : 연출 카드 미리보기를 실제 게임 재생기 · 실제 캐릭터로
             cards.Tick(tab == 3, dt);
             if (realView) { TickPin(); TickSweepRow(); TickCtl(); }
@@ -1065,7 +876,7 @@ namespace Mori.Client
                 t = Math.Max(0, smooth - KitRoot.Settings.RhythmOffsetMs / 1000.0);
             }
             else t += dt;
-            if (play && !tune.Typing)
+            if (play)
             {
                 // 실제 결투처럼: 방향키 이동 · 동작 키(키 설정 그대로)
                 int dir = (ActInput.Right ? 1 : 0) - (ActInput.Left ? 1 : 0);
@@ -1089,10 +900,8 @@ namespace Mori.Client
                     if (ok)
                     {
                         pressBeat[Mathf.Clamp(pr.Act, 0, 4)] = d.LastOnBeat;
-                        if (d.LastOnBeat) hud.OnBeat();
                         if (pr.Act == 0 && KitRoot.Settings.AtkSoundOnPress) AtkMagicSound(d.LastOnBeat);    // 예전 연타 소리: 누를 때마다 스네어
                     }
-                    else hud.Refused(pr.Act);
                 }
                 StageField.ForceHero = StageField.ForceFoe = null;       // 조작 중엔 실제 상태대로
                 world.Tick(dt, t, dir, true);
@@ -1111,7 +920,6 @@ namespace Mori.Client
                         world.Swings.Add(new StageWorld.Swing { kind = 2, x = p.X, y = p.Cy, dur = 0.3f, box = p.CounterBox(), hasBox = true });
                 }
                 foreach (var e in d.Events) Sfx(e);
-                hud.OnEvents(p.Events, d.Events);                  // 글자 알림 · 코드 이펙트 · 섬광 · 멈칫
                 Cues(t);                                           // 예고음(결투자 타격 1박 전)
                 // 그루브 음악 필터: 그루브가 낮으면 음악이 살짝 먹먹하고, 박에 맞춰 칠수록 열린다
                 var T = d.T;
@@ -1125,12 +933,7 @@ namespace Mori.Client
                 ActInput.Take(presses);        // 편집 중 눌린 키는 버림
                 world.Tick(dt, t, 0, false);       // 결투는 멈춤(연출만 흐름) — 편집 중엔 시계도 멈춰 있음
             }
-            field.Guide = PreviewHud.On("range");
-            StageField.ShowBoxes = PreviewHud.On("boxes");
-            StageField.ShowAtkRange = PreviewHud.On("atkrange");
-            StageField.ShowSwing = PreviewHud.On("swing");
             field.Repaint();
-            hud.Tick(dt, t, chart);
             if (world.D.Over) { overT += dt; if (overT > 3) Reset(); }
             if (ArtLib.LastError != null) note.text = "읽기 오류: " + ArtLib.LastError;
         }
