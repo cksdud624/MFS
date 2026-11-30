@@ -1,44 +1,25 @@
 using System;
 using System.Collections.Generic;
-using Mori.Core.Fight;
 using UnityEngine;
 using UnityEngine.UIElements;
 
 namespace Mori.Client
 {
     /// <summary>
-    /// 작업실(타이틀 › 작업실): 게임 플레이 없이 그림만 작업하는 곳.
-    /// 왼쪽 = 도트 편집기(화면 전체), 오른쪽 = 실제 결투 크기 미리보기(배경 · 지형 · 플레이어 · 결투자 — 결투는 돌지 않음).
-    /// 편집 중인 상태를 캐릭터가 계속 재생하고, PSD 를 포토샵에서 저장해도 바로 바뀐다.
+    /// 작업실: 왼쪽 = 도트 편집기, 오른쪽 = 실제 전투 화면 미리보기(메인 카메라) + ‘이 그림 · 연출’ 탭.
+    /// 2026/11/30 정리 2묶음: 킷 자체 결투장(시뮬레이션 · 곡 · 소리 · 조작 키)은 지웠다 — 미리보기는 늘 실제 게임.
     /// </summary>
     public sealed class WorkshopScreen
     {
         readonly VisualElement el, previewHost;
-        readonly StageField field;
         readonly SpriteEditor editor;
         readonly Label note, ctl;
         readonly Button foeBtn;
-        StageWorld world;
-        double t;
-        float pvScale = Mathf.Clamp(PlayerPrefs.GetFloat("mori.kit.pvScale", 2f), 1f, 3f);
 
-        /// <summary>미리보기 맵. halfW = 0 → 기본 결투장(튜닝 ‘결투장’ 그대로), 그 외 = 자유 평지(지형 없음 · 천장 뚫림 · 양 끝 벽).</summary>
-        static readonly (string name, double halfW, string tip)[] MAPS =
-        {
-            ("기본 결투장", 0, "기둥 · 발판 · 천장이 있는 기본 결투장(F2 › 결투장 · 맵 패턴 › 결투장 값 그대로)"),
-            ("평지 넓음", 60 * FightUnit.S, "지형 없는 평지 · 천장 뚫림 · 기본 결투장의 2배 넓이"),
-            ("평지 아주 넓음", 120 * FightUnit.S, "지형 없는 평지 · 천장 뚫림 · 기본 결투장의 4배 넓이"),
-            ("평지 끝없이", 400 * FightUnit.S, "지형 없는 평지 · 천장 뚫림 · 기본 결투장의 약 13배 — 벽을 거의 만날 일 없음(이동 · 점프 모션 확인용)"),
-        };
-        int mapIdx = Mathf.Clamp(PlayerPrefs.GetInt("mori.kit.map", 0), 0, MAPS.Length - 1);
-        float overT;                                     // 결투가 끝난(K.O.) 뒤 흐른 시간 → 잠시 뒤 처음 위치로
         /// <summary>미리보기가 조작을 가짐(실제 플레이처럼 움직이기). 편집기를 누르면 편집기로 돌아감.</summary>
         bool play;
-        bool freeMode = true;
         readonly CardPanel cards;
         int tab;
-        bool foeActive;
-        readonly List<ActInput.Press> presses = new List<ActInput.Press>();
         public bool IsOpen { get; private set; }
         //2026/11/30 : 미리보기 = 실제 전투 화면 (메인 카메라를 미리보기 칸에 그린다). 킷 결투장은 숨기고 계산도 멈춘다
         readonly RealGameView gameView;
@@ -166,14 +147,8 @@ namespace Mori.Client
         public bool ExternalTyping { get; set; }
         public bool TextFocus => editor.TextFocus;
 
-        readonly AudioHub audio;
-        Mori.Core.Rhythm.RhythmChart chart;
-        string chartName = ChartStore.TEST;
-        bool musicOn = PlayerPrefs.GetInt("mori.kit.music", 1) == 1;     // 끄면 소리만 없음(박자 시계는 그대로)
-
-        public WorkshopScreen(VisualElement root, AudioHub audio)
+        public WorkshopScreen(VisualElement root)
         {
-            this.audio = audio;
             el = new VisualElement();
             el.AddToClassList("ws");
             root.Add(el);
@@ -190,38 +165,23 @@ namespace Mori.Client
             var pr = new VisualElement(); pr.AddToClassList("ae-wrap"); right.Add(pr);
             var pl = new Label("미리보기"); pl.AddToClassList("ae-sec"); pr.Add(pl);
             fullBtn = new Button(() => SetFull(!full)) { text = "전체화면 F4", tooltip = "F4 = 전체화면 + 바로 조작 · 다시 F4 = 돌아와서 도트 편집기로(Esc 도)" }; fullBtn.AddToClassList("ae-btn"); pr.Add(fullBtn); var toGame = new Button(() => { SaveAll(); KitRoot.Main?.SetVisible(false); }) { text = "게임으로 F10", tooltip = "킷을 숨기고 실제 게임으로 돌아가요(그리던 그림은 저장 · 결투자 멈춤은 풀림). F10 을 다시 누르면 보던 그대로 작업실이 열려요" }; toGame.AddToClassList("ae-btn"); pr.Add(toGame);
-            var sw = new Button(() => { if (realView) { RealFx.SwapSides?.Invoke(); return; } if (world == null) return; (world.Hero.X, world.Foe.X) = (world.Foe.X, world.Hero.X); Face(); }) { text = "자리 바꾸기" }; sw.AddToClassList("ae-btn"); pr.Add(sw);
+            var sw = new Button(() => RealFx.SwapSides?.Invoke()) { text = "자리 바꾸기" }; sw.AddToClassList("ae-btn"); pr.Add(sw);
             foeBtn = new Button(() =>
             {
-                if (realView)
-                {
-                    // 2026/11/30 : 실제 결투자 AI 멈춤 · 다시 움직임 (오버레이가 결투자 컨트롤러를 멈춘다)
-                    bool frozen = RealFx.FoeFrozen?.Invoke() ?? false;
-                    RealFx.SetFoeFrozen?.Invoke(!frozen);
-                    foeBtn.EnableInClassList("ae-btn--on", RealFx.FoeFrozen?.Invoke() ?? false);
-                    return;
-                }
-                foeActive = !foeActive; if (world != null) world.D.Dummy = !foeActive; foeBtn.EnableInClassList("ae-btn--on", foeActive); }) { text = "결투자 공격", tooltip = "끄면 허수아비(맞기만 함), 켜면 실제 결투처럼 공격" };
+                // 2026/11/30 : 실제 결투자 AI 멈춤 · 다시 움직임 (오버레이가 결투자 컨트롤러를 멈춘다)
+                bool frozen = RealFx.FoeFrozen?.Invoke() ?? false;
+                RealFx.SetFoeFrozen?.Invoke(!frozen);
+                foeBtn.EnableInClassList("ae-btn--on", RealFx.FoeFrozen?.Invoke() ?? false);
+            }) { text = "결투자 멈춤", tooltip = "켜면 실제 결투자가 패턴을 멈추고 서 있어요 · 끄면 다시 움직여요(킷을 숨기면 저절로 꺼져요)" };
             foeBtn.AddToClassList("ae-btn"); pr.Add(foeBtn);
 
             ctl = new Label(""); ctl.AddToClassList("ws-ctl"); right.Add(ctl);
             previewHost = new VisualElement { focusable = true }; previewHost.AddToClassList("ws-preview"); right.Add(previewHost);
-            field = new StageField();
-            stageView = new StageView(field);
-            previewHost.Add(stageView);   // 결투와 같은 후처리
-            //2026/11/30 : 실제 전투 화면을 칸 위에 깐다. 킷 결투장 그림 · 화면 정보는 숨긴다(지우지 않음 — 연출 · 프리팹 미리보기가 아직 쓴다)
+            //2026/11/30 : 미리보기 칸 = 실제 전투 화면
             gameView = new RealGameView();
             previewHost.Add(gameView.Image);
-            stageView.style.display = DisplayStyle.None;
-            if (realView)
-            {
-                // 2026/11/30 정리 1단계: 숨겨 둔 킷 결투장에만 듣는 단추는 숨긴다(코드는 그대로 — 2단계에서 목록 보고 지움)
-                sw.tooltip = "실제 플레이어와 결투자 자리를 맞바꿔요(서로 마주 보게)";
-                foeBtn.text = "결투자 멈춤";
-                foeBtn.tooltip = "켜면 실제 결투자가 패턴을 멈추고 서 있어요 · 끄면 다시 움직여요(킷을 숨기면 저절로 꺼져요)";
-                foeBtn.RemoveFromClassList("ae-btn--on");
-                editor.HideStageOnlyButtons();
-            }
+            sw.tooltip = "실제 플레이어와 결투자 자리를 맞바꿔요(서로 마주 보게)";
+            editor.HideStageOnlyButtons();
             // 게임 UI: 실제 전투 화면 위에 게임 화면 정보 · 표시 그림을 겹칠지 (미리보기 설명 줄 바로 위)
             var uiRow = new VisualElement(); uiRow.AddToClassList("ae-wrap");
             var uil = new Label("게임 UI"); uil.AddToClassList("ae-k"); uiRow.Add(uil);
@@ -277,7 +237,7 @@ namespace Mori.Client
             });
             var tb = new VisualElement(); tb.AddToClassList("ws-tune"); sv.Add(tb);
             var cardHost = new VisualElement(); sv.Add(cardHost);
-            cards = new CardPanel(cardHost, () => world, () => field, () => play);
+            cards = new CardPanel(cardHost, () => null, () => null, () => play);
             RealFx.Install();                        // 2026/11/30 : 실제 게임 연출 재생기에도 빠른 조율 값을 입힌다
             Button tabSize = null, tabCard = null;
             void Tab(int k)
@@ -442,41 +402,6 @@ namespace Mori.Client
             var r = new Button(() => Do(100 - PostSettings.Ppu)) { text = "100", tooltip = "MFS 기본값(100)으로" }; r.AddToClassList("ae-btn"); row.Add(r);
         }
 
-        void Tune(VisualElement p, string name, Func<double> get, Action<double> set, double step)
-        {
-            var row = new VisualElement(); row.AddToClassList("ws-tune-row"); p.Add(row);
-            var l = new Label(name); l.AddToClassList("ae-k"); row.Add(l);
-            var v = new Label(get().ToString("0.##")); v.AddToClassList("ws-tune-v");
-            void Do(double d) { set(Math.Round(get() + d, 3)); v.text = get().ToString("0.##"); TuneStore.Save(out _); }
-            var m = new Button(() => Do(-step)) { text = "−" }; m.AddToClassList("ae-btn"); row.Add(m);
-            row.Add(v);
-            var pl = new Button(() => Do(step)) { text = "+" }; pl.AddToClassList("ae-btn"); row.Add(pl);
-        }
-
-        void ApplyScale()
-        {
-            // 미리보기 확대 = 카메라를 다가가게(그림이 흐려지거나 잘리지 않고, 카메라가 플레이어를 따라감)
-            field.style.scale = new Scale(Vector3.one);
-            if (world != null) world.ViewZoom = pvScale;
-        }
-
-        void Face()
-        {
-            world.Hero.Facing = world.Foe.X > world.Hero.X ? 1 : -1;
-            world.Foe.Facing = -world.Hero.Facing;
-        }
-
-        /// <summary>테스트 환경: 대쉬 · 카운터를 바로 다시 쓸 수 있게 채우고, 플레이어 체력이 바닥나지 않게.</summary>
-        static void Refill(Duel d)
-        {
-            var tn = TuneStore.Current;
-            d.P.DashStack = tn.DashCapI; d.P.DashRech = 0;
-            d.P.CtrStack = tn.CtrCapI; d.P.CtrRech = 0; d.P.CtrCd = 0;
-            if (d.P.UltT <= 0) d.P.Ult = tn.UltMax;                     // 쿨타임 없음: 궁극기 게이지도 늘 가득
-            if (d.PlayerHp < d.MaxPlayerHp * 0.25) d.PlayerHp = d.MaxPlayerHp;
-        }
-
-
         void SetPlay(bool on)
         {
             editor.KeysOff = on;
@@ -484,33 +409,9 @@ namespace Mori.Client
             if (play == on) return;
             play = on;
             editor.KeysOff = on;                     // 미리보기 조작 중엔 편집기 단축키 끔
-            // 곡 · 결투 시계는 조작하는 동안만 흐름 — 조작을 끝내면 멈췄다가 다음 조작 때 그 자리부터 이어서
-            if (on && clip != null) StartAt(t);
-            else if (!on) StopClock();
             previewHost.EnableInClassList("ws-preview--on", on);
-            if (on) { previewHost.Focus(); ActInput.Clear(); }
-            ctl.text = realView
-                ? (on ? "▶ 게임 진행 중 · 편집기 누르면(Esc) 멈춤"
-                      : "칸을 누르면 게임 진행 · 편집 중엔 멈춤")
-                : (on ? "▶ 미리보기 조작 중 — 설정한 키로 움직이기 · 공격 · 카운터 · 대쉬 · 점프. 편집기를 누르면 편집으로 돌아가요(Esc 도)."
-                      : "미리보기를 누르면 실제 플레이처럼 조작할 수 있어요.");
-        }
-
-        void Reset()
-        {
-            // 곡 없는 결투장: 결투자는 기본 허수아비(맞기만), ‘결투자 공격’ 을 켜면 실제처럼
-            var m = MAPS[Mathf.Clamp(mapIdx, 0, MAPS.Length - 1)];
-            var d = new Duel(chart, 1, m.halfW > 0 ? Arena.Flat(m.halfW) : null, TuneStore.Current) { Dummy = !foeActive };
-            d.Script = BossScriptFiles.For(d);                 // 실행 방식이 0 이 아니면 메인(MFS) 보스 표대로
-            d.P.X = -2.5 * FightUnit.S; d.E.X = 2.5 * FightUnit.S;
-            world = new StageWorld(d) { ViewZoom = pvScale };
-            Face();
-            field.World = world;
-            t = 0;
-            overT = 0;
-            lastCue = -1;
-            if (play && clip != null) StartAt(0);      // 조작 중이면 곡도 처음부터
-            else StopClock();
+            if (on) previewHost.Focus();
+            ctl.text = on ? "▶ 게임 진행 중 · 편집기 누르면(Esc) 멈춤" : "칸을 누르면 게임 진행 · 편집 중엔 멈춤";
         }
 
         /// <summary>Esc: 조작 중이면 편집으로 돌아가기, 아니면 작업실 나가기.</summary>
@@ -570,258 +471,15 @@ namespace Mori.Client
             if (!TextFocus) Hide();
         }
 
-        // ───────── 곡 · 박자 시계(오디오 시계 기준 — Mori 결투 화면과 같은 방식) ─────────
-        AudioClip clip;
-        string clipFor;
-        double dspStart, loopStart, loopLen, nextSwap, smooth;
-        bool audioClock, swapQueued;
-        AudioSource curSrc, pendingSrc;
-
-
-        /// <summary>이 차트로 결투를 처음부터(노트 에디터의 ▶ 미리보기로 플레이도 여기로).</summary>
-        void UseChart(Mori.Core.Rhythm.RhythmChart c, string name)
-        {
-            if (c == null) return;
-            c.Notes.RemoveAll(x => x.K == Mori.Core.Rhythm.Lane.FINISH);
-            chart = c;
-            chartName = name;
-            if (name != null && KitRoot.Settings.RhythmChart != name) { KitRoot.Settings.RhythmChart = name; KitRoot.Settings.Save(); }     // 다음에 켜도 이 차트로
-            StopClock();
-            Reset();
-            LoadClip();
-        }
-
-        /// <summary>차트의 곡을 불러와 시계를 그 곡에 맞춤(같은 곡이면 다시 읽지 않음).</summary>
-        void LoadClip()
-        {
-            if (chart == null) return;
-            string want = chart.Audio;
-            if (clip != null && clipFor == want) { SetLoop(); if (play) StartAt(t); return; }
-            clip = null; clipFor = want;
-            AudioHub.Load(want, (cl, err) =>
-            {
-                if (chart == null || chart.Audio != want) return;
-                if (cl == null) { note.text = "곡을 불러오지 못했어요: " + err; return; }
-                clip = cl;
-                SetLoop();
-                if (play) StartAt(t);
-            });
-        }
-
-        void SetLoop()
-        {
-            double bar = chart.Bar, off = Math.Max(0, chart.OffsetMs / 1000.0);
-            loopStart = off;
-            loopLen = Math.Floor((clip.length - off - 0.05) / bar) * bar;
-            if (loopLen < bar * 2) loopLen = 0;          // 너무 짧으면 그냥 끝까지(되풀이 없음)
-        }
-
-        /// <summary>결투 시각 tt → 곡 파일 안의 위치(마디 단위로 되풀이).</summary>
-        double ClipPos(double tt)
-        {
-            if (loopLen <= 0 || tt < loopStart + loopLen) return tt;
-            return loopStart + ((tt - loopStart) % loopLen);
-        }
-
-        /// <summary>결투 시각 tt 부터 곡을 틀고 시계를 오디오에 묶음.</summary>
-        void StartAt(double tt, double lead = 0.05)
-        {
-            //실제 전투 화면일 때는 킷 곡을 틀지 않는다 (게임 소리를 쓴다)
-            if (realView) { audioClock = false; return; }
-            if (clip == null) { audioClock = false; return; }
-            audio.StopMusic();
-            audio.SetCutoff(22000);
-            curSrc = audio.Music;
-            curSrc.clip = clip;
-            curSrc.loop = false;
-            double pos = Math.Max(0, ClipPos(tt));
-            curSrc.time = Mathf.Clamp((float)pos, 0, Mathf.Max(0, clip.length - 0.05f));
-            double dsp = AudioSettings.dspTime;
-            if (pos < clip.length) curSrc.PlayScheduled(dsp + lead + Math.Max(0, -tt));
-            dspStart = dsp + lead - tt;
-            if (loopLen > 0)
-            {
-                double k = Math.Floor((Math.Max(tt, loopStart) - loopStart) / loopLen) + 1;
-                nextSwap = loopStart + k * loopLen;
-            }
-            swapQueued = false;
-            smooth = tt;
-            audioClock = true;
-            ApplyVol();
-        }
-
-        void StopClock()
-        {
-            audio.StopMusic();
-            audioClock = false;
-        }
-
-        /// <summary>곡 끝(마디 단위) 직전에 다른 소리 통로로 처음을 예약해 끊김 없이 되풀이.</summary>
-        void LoopTick(double dspT)
-        {
-            if (loopLen <= 0 || curSrc == null) return;
-            if (!swapQueued && dspT > nextSwap - 0.6)
-            {
-                var other = curSrc == audio.Music ? audio.Loop : audio.Music;
-                other.Stop();
-                other.clip = clip;
-                other.time = (float)loopStart;
-                double at = dspStart + nextSwap;
-                other.PlayScheduled(at);
-                curSrc.SetScheduledEndTime(at);
-                swapQueued = true;
-                pendingSrc = other;
-                ApplyVol();
-            }
-            if (swapQueued && dspT >= nextSwap)
-            {
-                curSrc = pendingSrc;
-                nextSwap += loopLen;
-                swapQueued = false;
-            }
-        }
-
-        /// <summary>음악 켬/끔 = 소리만(시계는 계속).</summary>
-        void ApplyVol()
-        {
-            float v = musicOn ? audio.MusicVol : 0;
-            if (audio.Music != null) audio.Music.volume = v;
-            if (audio.Loop != null) audio.Loop.volume = v;
-        }
-
-
-        /// <summary>예고음: 결투자 타격 1박 전마다 ‘딱’(카운터 가능한 근접은 낮게, 피해야 하는 공격은 높게). F2 ▸ 소리에서 끌 수 있다.</summary>
-        double lastCue = -1;
-        void Cues(double tt)
-        {
-            var d = world.D;
-            if (!KitRoot.Settings.StageCue || !d.NextThreat(out double left, out HitKind kind, out bool stance)) return;
-            double target = d.BeatOf(tt) + left;
-            double lead = d.CueLeadOf(d.E.Cur);         // 패턴 탭에서 덮어썼으면 그 값
-            if (left <= lead + 0.02 && left > lead - 0.6 && Math.Abs(target - lastCue) > 0.01)
-            {
-                lastCue = target;
-                audio.Play(Synth.SfxTick, (float)d.T.CueVolume, stance ? 0.6f : kind == HitKind.Melee ? 0.85f : 1.35f);
-            }
-        }
-
-        /// <summary>동작별 마지막으로 받아들인 입력의 박 판정(0 공격 · 1 카운터 · 2 대쉬 · 3 점프) — 버퍼된 동작이 나갈 때 소리에 씀.</summary>
-        readonly bool[] pressBeat = new bool[5];
-
-        /// <summary>마법 공격 소리: 박에 맞으면 또렷하게, 엇박이면 작게 + 먹먹한 ‘툭’(다른 동작 드럼과 같은 규칙).</summary>
-        void AtkMagicSound(bool onBeat)
-        {
-            var c = SfxFiles.Get("atk-magic", Synth.DrumSnare);      // 기본 = 원래 공격 스네어
-            float k = KitRoot.Settings.VolAtkMagic * 2f;
-            if (onBeat) audio.Play(c, 0.85f * k);
-            else { audio.Play(c, 0.3f * k, 0.92f); audio.Play(Synth.DrumMute, 0.5f); }
-            // 공격 소리 한 덩어리: 스네어 → ‘마법 → 기계 지연’ 뒤 하이햇(마법 · 기계가 같이 쓰는 소리)
-            // 동료가 켜져 있으면 하이햇은 동료가 실제로 쏘는 순간(AllyShot · AllyStrike)에 울림 — 그림과 소리가 딱 맞게
-            if (TuneStore.Current.AllyOn < 0.5) hatAt.Add(Time.unscaledTime + Mathf.Max(0, (float)TuneStore.Current.MechDelay));
-        }
-
-        void AllyHat(float k = 1f) => audio.Play(SfxFiles.Get("atk-mech", Synth.DrumHat), 0.4f * k * KitRoot.Settings.VolAtkMech * 2f);
-
-        /// <summary>공격 소리 덩어리의 뒤쪽 하이햇이 울릴 시각들(실제 시간).</summary>
-        readonly List<float> hatAt = new List<float>();
-
-        void TickHats()
-        {
-            if (hatAt.Count == 0) return;
-            float now = Time.unscaledTime;
-            for (int i = hatAt.Count - 1; i >= 0; i--)
-            {
-                if (now < hatAt[i]) continue;
-                hatAt.RemoveAt(i);
-                audio.Play(SfxFiles.Get("atk-mech", Synth.DrumHat), 0.4f * KitRoot.Settings.VolAtkMech * 2f);     // 기계 = 하이햇 ‘칫’
-            }
-        }
-
-        void Drum(int act, bool onBeat)
-        {
-            var c = act == 0 ? Synth.DrumSnare : act == 1 ? Synth.DrumCrash : act == 2 ? Synth.DrumTom : Synth.DrumKick;
-            if (onBeat) audio.Play(c, act == 3 ? 0.55f : 0.85f);
-            else { audio.Play(c, 0.3f, 0.92f); audio.Play(Synth.DrumMute, 0.5f); }
-        }
-
-        /// <summary>결투와 같은 효과음(소리만 — 화면 연출은 결투 화면 쪽).</summary>
-        void Sfx(DuelEvent e)
-        {
-            switch (e.Kind)
-            {
-                case DuelEv.PatternStart:
-                    // 카운터 자세 패턴 예고: 낮은 경고음(때리지 말 것)
-                    if (world.D.E.Cur != null && world.D.E.Cur.Counter && e.Act == 0) audio.Play(Synth.SfxD, 0.6f, 0.55f);
-                    break;
-                case DuelEv.Hit: if (e.Act < 0) audio.Play(Synth.DrumKick, 0.5f, 0.8f); else audio.Play(Synth.SfxHook, 0.25f, 0.8f); break;
-                case DuelEv.CounterSuccess: audio.Play(Synth.SfxFinish, 0.6f, 1.5f); field.HeroReact("hero-counter-hit", 1); break;
-                case DuelEv.WallBounce: audio.Play(Synth.SfxHook, 0.8f, 0.7f); break;
-                case DuelEv.EnemyCounter: audio.Play(Synth.SfxMiss, 1f, 0.6f); break;
-                case DuelEv.CounterCrash: audio.Play(Synth.SfxFinish, 0.7f, 1.2f); field.HeroReact("hero-counter-crash", 2); break;
-                case DuelEv.EnemyDash: audio.Play(Synth.DrumTom, 0.35f, 0.8f); break;
-                case DuelEv.EnemyJump: audio.Play(Synth.DrumKick, 0.3f, e.Value > 0 ? 1.3f : 1.1f); break;
-                // 궁극기(궤도 폭격): 요청 → 조준 → 박마다 레이저 → 끝
-                case DuelEv.UltStart: { float uk = (float)TuneStore.Current.UltSfx; audio.Play(Synth.SfxGate, 0.8f * uk, 0.7f); audio.Play(Synth.DrumCrash, 0.6f * uk, 0.6f); break; }
-                case DuelEv.UltStrike: { float uk = (float)TuneStore.Current.UltSfx; audio.Play(Synth.DrumKick, 0.9f * uk, 0.7f); audio.Play(Synth.DrumCrash, (e.Value > 0 ? 0.55f : 0.3f) * uk, 0.75f); break; }
-                case DuelEv.UltEnd: audio.Play(Synth.SfxFinish, 0.6f * (float)TuneStore.Current.UltSfx, 0.8f); break;
-                case DuelEv.CounterBounce: audio.Play(Synth.SfxD, 0.6f, 1.5f); if (e.Act == 1) field.HeroReact("hero-counter-crash", 2); break;
-                case DuelEv.PlayerHurt: audio.Play(Synth.SfxMiss, 0.9f, 0.85f); break;
-                // 동료: 사격 = 하이햇(공격 소리 덩어리의 뒤쪽), 돌진 한 방 = 하이햇 + 묵직한 금속음
-                case DuelEv.AllyShot: AllyHat(); world.Swings.Add(AllyBeam(e, false)); break;
-                case DuelEv.AllyStrike: AllyHat(1.2f); audio.Play(Synth.DrumKick, 0.55f, 1.1f); audio.Play(Synth.SfxHook, 0.4f, 0.65f); world.Swings.Add(AllyBeam(e, true)); break;
-                case DuelEv.AllyFly: audio.Play(Synth.SfxGate, 0.35f, 1.7f); audio.Play(Synth.DrumHat, 0.25f, 0.6f); break;     // 드론 붕 —
-                case DuelEv.AllyCutIn: field.AllyCutIn((float)e.Value); break;
-                case DuelEv.Shot: audio.Play(Synth.SfxTick, 0.4f, e.Act == 1 ? 1.1f : 1.6f); break;      // 반박 탄 = 낮은 소리
-                case DuelEv.EnemyCounterStart: audio.Play(Synth.SfxD, 0.5f, 0.6f); break;
-                case DuelEv.CounterTell: audio.Play(Synth.DrumCrash, 0.7f, 1.5f); audio.Play(Synth.SfxD, 0.9f, 1.8f); break;
-                case DuelEv.SpamReact: audio.Play(Synth.SfxD, 0.7f, 0.5f); break;
-                case DuelEv.MapStart: audio.Play(Synth.SfxGate, 0.8f, 0.7f); break;
-                case DuelEv.MapStrike:
-                    var mk = (MapKind)(int)e.Value;
-                    if (mk == MapKind.Columns && e.Act == 1) { audio.Play(Synth.DrumTom, 0.7f, 1.1f); audio.Play(Synth.DrumHat, 0.3f, 1.4f); }     // 반박 폭격 = 다른 소리
-                    else if (mk == MapKind.Columns) { audio.Play(Synth.DrumKick, 0.7f, 0.9f); audio.Play(Synth.DrumCrash, 0.25f, 1.3f); }
-                    else if (mk == MapKind.Lasers) audio.Play(Synth.DrumSnare, 0.6f, 0.7f);
-                    else if (mk == MapKind.Walls) audio.Play(Synth.DrumTom, 0.7f, 0.7f);
-                    else audio.Play(Synth.DrumHat, 0.5f, 0.8f);
-                    break;
-                case DuelEv.PlayerWallBounce: audio.Play(Synth.SfxHook, 0.6f, 0.6f); break;
-                case DuelEv.PhaseBreak: audio.Play(Synth.SfxFinish, 0.8f, 0.8f); break;
-                case DuelEv.PhaseStart: audio.Play(Synth.SfxGate, 0.8f, 1.2f); break;
-                case DuelEv.KO: audio.Play(Synth.SfxFinish, 1f); break;
-            }
-        }
-
-        /// <summary>동료 사격 광선 잔상(동료 → 쏜 곳).</summary>
-        StageWorld.Swing AllyBeam(DuelEvent e, bool strike)
-        {
-            var a = world.D.A;
-            return new StageWorld.Swing { kind = 3, combo = strike ? 3 : 1, x = a.MuzzleX, y = a.MuzzleY, x2 = e.X, y2 = e.Y, dur = strike ? 0.28f : 0.16f, hit = a.AimHit };
-        }
-
-        VisualElement stageView;
 
         public void Show()
         {
             IsOpen = true;
             el.style.display = DisplayStyle.Flex;
             el.BringToFront();
-            if (chart == null)
-            {
-                // 마지막에 쓴 차트(없거나 못 열면 내장 테스트 차트)
-                string last = KitRoot.Settings.RhythmChart;
-                if (string.IsNullOrEmpty(last) || !ChartStore.List().Contains(last)) last = ChartStore.TEST;
-                try { chart = ChartStore.Load(last); chartName = last; }
-                catch (Exception) { try { chart = ChartStore.Load(ChartStore.TEST); chartName = ChartStore.TEST; } catch (Exception e) { note.text = "테스트 곡을 열지 못했어요: " + e.Message; } }
-                chart?.Notes.RemoveAll(x => x.K == Mori.Core.Rhythm.Lane.FINISH);
-            }
-            ApplyVol();
-            Reset();
-            LoadClip();
-            ApplyScale();
             play = true; SetPlay(false);
-            ActInput.Hook();
             editor.Show();
-            if (realView) editor.HideStageOnlyButtons();
+            editor.HideStageOnlyButtons();
             note.text = ArtLib.LastError != null ? "읽기 오류: " + ArtLib.LastError : $"그림 폴더: {ArtLib.Dir}";
         }
 
@@ -832,16 +490,10 @@ namespace Mori.Client
             SetPlay(false);
             SetFull(false);
             editor.Hide();
-            StopClock();
-            if (audio.Music != null) audio.Music.loop = false;
             IsOpen = false;
             el.style.display = DisplayStyle.None;
             cards.Close();
             RealFx.Enabled = false;
-            field.Fx.Dir.StopAll();
-            field.Fx.Update(null, 0, 0, 1, 1, Vector2.zero, 0);
-            field.World = null;
-            world = null;
         }
 
         /// <summary>킷을 닫을 때: 편집 중인 그림이 바뀌었으면 저장.</summary>
@@ -849,93 +501,18 @@ namespace Mori.Client
 
         public void OnUpdate(float dt)
         {
-            TickHats();
             if (!IsOpen) return;
-            // F2 = 튜닝 패널 · F4 = 전체화면 조작 켜고 끄기(값 입력 중엔 무시)
+            // F4 = 전체화면 조작 켜고 끄기(값 입력 중엔 무시)
             bool typing = editor.TextFocus || ExternalTyping;
             if (!typing && Keys.Down(Keys.K.F4)) ToggleF4();
-            if (!typing && !realView && Keys.Down(Keys.K.F5)) { Reset(); note.text = "F5 — 처음부터 다시"; }      // 결투 · 곡 처음부터
-            editor.KeysOff = play || ExternalTyping;      // 미리보기 조작 · 튜닝 패널 조작 · 오버레이 글 입력 중엔 편집기 단축키 끔
+            editor.KeysOff = play || ExternalTyping;      // 미리보기 조작 · 오버레이 글 입력 중엔 편집기 단축키 끔
             ArtLib.Tick(Time.unscaledDeltaTime);   // 2026/11/30 : 그림 폴더 읽기 — 킷 결투장을 숨겨도(실제 전투 화면) 계속(파일 열기 미리 그림 · 결투자 그림)
             editor.Tick(dt);
             RealFx.Enabled = realView;               // 2026/11/30 : 연출 카드 미리보기를 실제 게임 재생기 · 실제 캐릭터로
             cards.Tick(tab == 3, dt);
             if (realView) { TickPin(); TickSweepRow(); TickCtl(); }
-            //실제 전투 화면: 메인 카메라를 칸에 그리고, 킷 결투 계산은 하지 않는다
-            if (realView) { gameView.Tick(previewHost); return; }
-            if (world == null) return;
-            if (!play) { }                       // 조작하지 않는 동안 결투 시계는 멈춤(그림 애니메이션은 따로 계속)
-            else if (audioClock)
-            {
-                // 오디오 시계: 프레임 시간으로 부드럽게 흐르다가 많이 어긋나면 오디오 시각으로 맞춤
-                double dspT = AudioSettings.dspTime - dspStart;
-                smooth += dt;
-                double err = dspT - smooth;
-                if (Math.Abs(err) > 0.08) smooth = dspT; else smooth += err * 0.1;
-                LoopTick(dspT);
-                t = Math.Max(0, smooth - KitRoot.Settings.RhythmOffsetMs / 1000.0);
-            }
-            else t += dt;
-            if (play)
-            {
-                // 실제 결투처럼: 방향키 이동 · 동작 키(키 설정 그대로)
-                int dir = (ActInput.Right ? 1 : 0) - (ActInput.Left ? 1 : 0);
-                int vdir = (ActInput.Up ? 1 : 0) - (ActInput.Down ? 1 : 0);
-                ActInput.Take(presses);
-                var d = world.D;
-                if (freeMode) Refill(d);
-                foreach (var pr in presses)
-                {
-                    double pt = t - Math.Min(pr.Age, 0.25);
-                    bool ok;
-                    switch (pr.Act)
-                    {
-                        case 0: ok = d.PressAttack(pt); break;
-                        case 1: ok = d.PressCounter(pt); break;
-                        case 2: ok = d.PressDash(pt, dir, vdir); break;
-                        case 4: ok = d.PressUlt(pt); break;
-                        default: ok = d.PressJump(pt, dir, vdir < 0); break;
-                    }
-                    // 박 판정 · 박 표시 = 누른 순간. 동작 소리는 실제로 나가는 순간(아래 이벤트) — 버퍼 · 재사용 대기로 늦게 나가도 어긋나지 않게
-                    if (ok)
-                    {
-                        pressBeat[Mathf.Clamp(pr.Act, 0, 4)] = d.LastOnBeat;
-                        if (pr.Act == 0 && KitRoot.Settings.AtkSoundOnPress) AtkMagicSound(d.LastOnBeat);    // 예전 연타 소리: 누를 때마다 스네어
-                    }
-                }
-                StageField.ForceHero = StageField.ForceFoe = null;       // 조작 중엔 실제 상태대로
-                world.Tick(dt, t, dir, true);
-                if (freeMode) Refill(world.D);
-                var p = d.P;
-                foreach (var (ev, combo) in p.Events)
-                {
-                    int act = ev == FsmEv.Slash ? 0 : ev == FsmEv.CounterStart ? 1 : ev == FsmEv.Dash || ev == FsmEv.BackDash ? 2 : ev == FsmEv.Jump || ev == FsmEv.DoubleJump ? 3 : -1;
-                    if (act == 0) { if (!KitRoot.Settings.AtkSoundOnPress) AtkMagicSound(pressBeat[0]); }     // 마법 공격(검기) = 스네어(‘나갈 때’ 설정이면 여기서)
-                    else if (act >= 0) Drum(act, pressBeat[act]);         // 동작 소리 = 실제로 나간 횟수만큼
-                    // 기계 공격 소리는 따로 내지 않음 — 공격 소리 한 덩어리(스네어 → 지연 뒤 하이햇)에 들어 있음
-                    if (ev == FsmEv.Mech && d.AllyOn) { }                 // 동료가 쏨 — 잔상은 AllyShot 에서 동료 자리에
-                    else if (ev == FsmEv.Slash || ev == FsmEv.Mech)
-                        world.Swings.Add(new StageWorld.Swing { kind = ev == FsmEv.Slash ? 0 : 1, combo = combo, x = p.X + p.AtkDir * 0.9 * FightUnit.S, y = p.Cy, dx = p.AtkDir, dy = 0, box = p.AttackBox(combo), hasBox = ev == FsmEv.Slash });
-                    else if (ev == FsmEv.CounterAtk)
-                        world.Swings.Add(new StageWorld.Swing { kind = 2, x = p.X, y = p.Cy, dur = 0.3f, box = p.CounterBox(), hasBox = true });
-                }
-                foreach (var e in d.Events) Sfx(e);
-                Cues(t);                                           // 예고음(결투자 타격 1박 전)
-                // 그루브 음악 필터: 그루브가 낮으면 음악이 살짝 먹먹하고, 박에 맞춰 칠수록 열린다
-                var T = d.T;
-                if (T.GrooveFilter >= 0.5) audio.SetCutoff(Mathf.Lerp(Mathf.Clamp((float)T.GrooveFilterLow, 10f, 22000f), 22000f, Mathf.Clamp01((float)(d.Groove / FightTune.Pos(T.GrooveFilterFull)))));
-                else audio.SetCutoff(22000);
-                field.Fx.OnEvents(world, p.Events, d.Events);      // 순간마다 연결한 프리팹
-                d.ClearFrame();
-            }
-            else
-            {
-                ActInput.Take(presses);        // 편집 중 눌린 키는 버림
-                world.Tick(dt, t, 0, false);       // 결투는 멈춤(연출만 흐름) — 편집 중엔 시계도 멈춰 있음
-            }
-            field.Repaint();
-            if (world.D.Over) { overT += dt; if (overT > 3) Reset(); }
-            if (ArtLib.LastError != null) note.text = "읽기 오류: " + ArtLib.LastError;
+            //실제 전투 화면: 메인 카메라를 칸에 그린다
+            gameView.Tick(previewHost);
         }
     }
 }

@@ -20,13 +20,11 @@ namespace Mori.Client
     public sealed class KitRoot : MonoBehaviour
     {
         public const string SCENE = "MoriKit";
-        public static GameSettings Settings = new GameSettings();
         public static KitRoot Main { get; private set; }
 
         UIDocument doc;
         PanelSettings panel;
         VisualElement root;
-        public AudioHub Audio { get; private set; }
         public WorkshopScreen Workshop { get; private set; }
         float escTime = -10;
 
@@ -61,7 +59,6 @@ namespace Mori.Client
         void Awake()
         {
             Main = this;
-            Settings = GameSettings.Load();
             var asset = Resources.Load<PanelSettings>("MoriPanel");
             panel = asset != null ? Instantiate(asset) : ScriptableObject.CreateInstance<PanelSettings>();
             panel.name = "Mori Kit Panel";
@@ -72,7 +69,7 @@ namespace Mori.Client
             panel.match = 0.5f;
             panel.clearColor = false;          // 게임 화면을 지우지 않음(킷은 그 위에 얹힘)
             panel.sortingOrder = 1000;         // 게임 UI 보다 위에
-            Settings.Apply(panel);
+            // 2026/11/30 정리 2묶음: 킷 설정(GameSettings — 수직 동기화 · 프레임 상한 · 창 모드 · 음량)은 지웠다. 킷이 게임의 프레임 설정을 바꾸지 않게
 
             doc = gameObject.AddComponent<UIDocument>();
             doc.panelSettings = panel;
@@ -83,19 +80,16 @@ namespace Mori.Client
                 if (sh != null) root.styleSheets.Add(sh);
                 else Debug.LogWarning($"[Mori 킷] Resources/{name}.uss 를 찾지 못했습니다.");
             }
-            Audio = new AudioHub(gameObject);
             var font = Font.CreateDynamicFontFromOSFont(new[] { "Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", "Noto Sans CJK KR", "Noto Sans KR", "NanumGothic", "Arial Unicode MS", "Arial" }, 16);
             if (font != null) root.style.unityFontDefinition = new StyleFontDefinition(FontDefinition.FromFont(font));
             Dialog.Init(root);
-            Workshop = new WorkshopScreen(root, Audio);
+            Workshop = new WorkshopScreen(root);
             root.RegisterCallback<KeyDownEvent>(e =>
             {
                 if (e.keyCode == KeyCode.Escape) { Back(); e.StopPropagation(); }
             }, TrickleDown.TrickleDown);
             Keys.Hook();
-            ActInput.Hook();
             LayoutGuard.Watch(root);
-            AudioGuard.Hook(root);              // Unity 오디오 엔진 버그(로그 폭주 → 튕김) 감시 · 저장 · 오디오 다시 시작
             Workshop.Show();
             // 2026/11/30 : 플레이를 시작하면 킷은 늘 숨긴 채로 시작 — F10 을 눌러야 작업실이 나온다
             SetVisible(false);
@@ -212,7 +206,6 @@ namespace Mori.Client
         void Update()
         {
             TexGrave.Tick();                                                // 다 쓴 텍스처는 몇 프레임 뒤에 지움
-            AudioGuard.Tick(() => Workshop?.SaveAll());                     // 숨겨 둔 동안에도 감시
             bool overlayTyping = Workshop != null && Workshop.ExternalTyping;          // 작업 오버레이 칸에 글 쓰는 중이면 킷 키는 쉼
             if (!overlayTyping && F10Pressed()) SetVisible(!Visible);       // F10 = 킷 숨기기 / 보이기
             if (!Visible) return;
@@ -234,7 +227,6 @@ namespace Mori.Client
             Workshop?.ReleaseGameView();
             RealFx.Uninstall();                 // 2026/11/30 : 실제 게임 연출 재생기와의 연결을 푼다
             TexGrave.Flush();
-            AudioGuard.Unhook();
             RestoreInput();
             RestoreCursor();
             if (Main == this) Main = null;
