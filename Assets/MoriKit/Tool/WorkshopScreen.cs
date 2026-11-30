@@ -23,9 +23,8 @@ namespace Mori.Client
         public bool IsOpen { get; private set; }
         //2026/11/30 : 미리보기 = 실제 전투 화면 (메인 카메라를 미리보기 칸에 그린다). 킷 결투장은 숨기고 계산도 멈춘다
         readonly RealGameView gameView;
-        readonly bool realView = true;
         /// <summary>미리보기(실제 게임)를 조작 중인지. 작업 오버레이가 읽어서 이때만 게임을 진행시키고, 아니면 게임을 멈춰 둔다</summary>
-        public bool PlayingGame => IsOpen && play && realView;
+        public bool PlayingGame => IsOpen && play;
         /// <summary>메인 카메라를 게임 화면으로 돌려준다 (킷을 숨기거나 닫을 때)</summary>
         /// <summary>킷을 숨기거나 닫을 때: 메인 카메라 · 게임 화면 정보를 돌려주고, 실제 게임 위에 띄워 둔 연출 카드 미리보기도 지운다</summary>
         public void ReleaseGameView()
@@ -111,7 +110,7 @@ namespace Mori.Client
         {
             string k = editor.Key;
             bool sweepKey = BossArtExport.IsSweepKey(k);
-            bool show = realView && editor.Open && sweepKey && RealFx.SweepPreview != null;
+            bool show = editor.Open && sweepKey && RealFx.SweepPreview != null;
             sweepRow.style.display = show ? DisplayStyle.Flex : DisplayStyle.None;
             if (show && k != sweepBuiltFor) BuildSweepRow();
             if (kindLbl == null || k == kindFor) return;
@@ -142,7 +141,7 @@ namespace Mori.Client
             }
         }
         /// <summary>실제 전투 화면 칸 (작업실이 열려 있을 때만). 작업 오버레이가 게임 화면 정보 텍스처를 메인에 넘길 때 쓴다</summary>
-        public RealGameView GameView => IsOpen && realView ? gameView : null;
+        public RealGameView GameView => IsOpen ? gameView : null;
         /// <summary>작업 오버레이(MFS) 칸에 글을 쓰는 중 — 그동안 작업실 단축키를 하나도 받지 않는다. 오버레이가 매 프레임 넣는다</summary>
         public bool ExternalTyping { get; set; }
         public bool TextFocus => editor.TextFocus;
@@ -181,7 +180,6 @@ namespace Mori.Client
             gameView = new RealGameView();
             previewHost.Add(gameView.Image);
             sw.tooltip = "실제 플레이어와 결투자 자리를 맞바꿔요(서로 마주 보게)";
-            editor.HideStageOnlyButtons();
             // 게임 UI: 실제 전투 화면 위에 게임 화면 정보 · 표시 그림을 겹칠지 (미리보기 설명 줄 바로 위)
             var uiRow = new VisualElement(); uiRow.AddToClassList("ae-wrap");
             var uil = new Label("게임 UI"); uil.AddToClassList("ae-k"); uiRow.Add(uil);
@@ -218,16 +216,13 @@ namespace Mori.Client
             // 아래 칸: ‘그림 크기’ · ‘프리팹’ · ‘연출’ 탭(넘치면 스크롤 — 미리보기가 찌그러지지 않게)
             var tabs = new VisualElement(); tabs.AddToClassList("ae-wrap"); right.Add(tabs);
             var sv = new ScrollView(ScrollViewMode.Vertical); sv.AddToClassList("ws-tunesv"); right.Add(sv);
-            if (realView)
-            {
-                // 2026/11/30 : 미리보기 칸은 게임 화면 비율로 고정, 아래 탭 칸이 남는 높이를 다 쓰고 넘치면 스크롤(탭마다 칸 크기가 바뀌지 않게)
-                sv.style.flexGrow = 1;
-                sv.style.flexShrink = 1;
-                sv.style.maxHeight = new StyleLength(StyleKeyword.None);
-                previewHost.style.flexGrow = 0;
-                previewHost.style.flexShrink = 0;
-                previewHost.RegisterCallback<GeometryChangedEvent>(_ => ApplyPreviewAspect());
-            }
+            // 2026/11/30 : 미리보기 칸은 게임 화면 비율로 고정, 아래 탭 칸이 남는 높이를 다 쓰고 넘치면 스크롤(탭마다 칸 크기가 바뀌지 않게)
+            sv.style.flexGrow = 1;
+            sv.style.flexShrink = 1;
+            sv.style.maxHeight = new StyleLength(StyleKeyword.None);
+            previewHost.style.flexGrow = 0;
+            previewHost.style.flexShrink = 0;
+            previewHost.RegisterCallback<GeometryChangedEvent>(_ => ApplyPreviewAspect());
             // 2026/11/30 : 컬러 창을 작업실 위에 띄운다 — 처음 자리는 오른쪽 칸 아래(탭 칸 자리, 폭 = 오른쪽 칸). 끌어서 옮기면 이번 플레이 동안 그 자리
             editor.FloatColorsIn(el, () =>
             {
@@ -254,13 +249,10 @@ namespace Mori.Client
             Tab(0);
             PpuRow(tb);
             ppuRowEl = tb[tb.childCount - 1];
-            if (realView)
-            {
-                tbNote = new Label("1U = px(PPU) 는 메인 클립 내보내기 크기에 쓰여요. 실제 게임의 그림 크기 · 위치는 메인 클립이 정해요.");
-                tbNote.AddToClassList("ae-note"); tbNote.style.whiteSpace = WhiteSpace.Normal; tb.Add(tbNote);
-            }
+            tbNote = new Label("1U = px(PPU) 는 메인 클립 내보내기 크기에 쓰여요. 실제 게임의 그림 크기 · 위치는 메인 클립이 정해요.");
+            tbNote.AddToClassList("ae-note"); tbNote.style.whiteSpace = WhiteSpace.Normal; tb.Add(tbNote);
             note = new Label(""); note.AddToClassList("ae-note"); right.Add(note);
-            if (realView) LayoutRight(right, pr, pl, sw, toGame, uiRow, () => SyncUi(), tabs, sv, tb, tabSize, tabCard);
+            LayoutRight(right, pr, pl, sw, toGame, uiRow, () => SyncUi(), tabs, sv, tb, tabSize, tabCard);
         }
 
         // ───────── 오른쪽 칸 (2026/11/30 — 시안 ‘작업실 재구성’ 그대로) ─────────
@@ -425,7 +417,6 @@ namespace Mori.Client
         /// <summary>미리보기 칸 높이 = 칸 폭 × 게임 화면 비율 (실제 전투 화면이 칸에 꽉 차게 · 탭과 상관없이 같은 크기)</summary>
         void ApplyPreviewAspect()
         {
-            if (!realView) return;
             if (full)
             {
                 if (previewHost.style.height.keyword != StyleKeyword.Null) previewHost.style.height = StyleKeyword.Null;
@@ -479,7 +470,6 @@ namespace Mori.Client
             el.BringToFront();
             play = true; SetPlay(false);
             editor.Show();
-            editor.HideStageOnlyButtons();
             note.text = ArtLib.LastError != null ? "읽기 오류: " + ArtLib.LastError : $"그림 폴더: {ArtLib.Dir}";
         }
 
@@ -508,9 +498,9 @@ namespace Mori.Client
             editor.KeysOff = play || ExternalTyping;      // 미리보기 조작 · 오버레이 글 입력 중엔 편집기 단축키 끔
             ArtLib.Tick(Time.unscaledDeltaTime);   // 2026/11/30 : 그림 폴더 읽기 — 킷 결투장을 숨겨도(실제 전투 화면) 계속(파일 열기 미리 그림 · 결투자 그림)
             editor.Tick(dt);
-            RealFx.Enabled = realView;               // 2026/11/30 : 연출 카드 미리보기를 실제 게임 재생기 · 실제 캐릭터로
+            RealFx.Enabled = true;               // 2026/11/30 : 연출 카드 미리보기를 실제 게임 재생기 · 실제 캐릭터로
             cards.Tick(tab == 3, dt);
-            if (realView) { TickPin(); TickSweepRow(); TickCtl(); }
+            TickPin(); TickSweepRow(); TickCtl();
             //실제 전투 화면: 메인 카메라를 칸에 그린다
             gameView.Tick(previewHost);
         }

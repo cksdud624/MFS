@@ -140,7 +140,7 @@ namespace Mori.Client
                 var pngOf = new System.Collections.Generic.Dictionary<Texture2D, byte[]>();
                 for (int i = 0; i < expanded.Length; i++)
                 {
-                    if (!pngOf.TryGetValue(expanded[i], out var png)) pngOf[expanded[i]] = png = KitExport.Png(expanded[i]);
+                    if (!pngOf.TryGetValue(expanded[i], out var png)) pngOf[expanded[i]] = png = KitPng.Png(expanded[i]);
                     if (png == null) continue;
                     File.WriteAllBytes(Full($"{dir}/{key}_{i:00}.png"), png);
                     frames++;

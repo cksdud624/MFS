@@ -116,12 +116,6 @@ namespace Mori.Client
         // 2026/11/30 : 작업실 미리보기가 실제 전투 화면일 때 쓰는 것
         /// <summary>지금 고른 프레임이 시작하는 시각(ms) — ‘캐릭터가 이 동작 고정’ 을 실제 플레이어에 입힐 때</summary>
         public float FrameStartMs { get { float ms = 0; for (int i = 0; i < fi && i < frames.Count; i++) ms += MsOf(i); return ms; } }
-        /// <summary>숨겨 둔 킷 결투장에만 듣는 단추를 숨긴다(판정 보기 → 작업 오버레이 ‘판정 보기’ 를 쓴다)</summary>
-        public void HideStageOnlyButtons()
-        {
-            if (pinBtn != null) pinBtn.tooltip = "실제 플레이어가 이 동작(고른 프레임)을 보여 줘요 · 연출 탭 순간 미리보기 중엔 그쪽이 우선";
-        }
-
         // ───────── 도구 상태 ─────────
         Tool tool = Tool.Pen;
         int brush = 1;
@@ -445,7 +439,7 @@ namespace Mori.Client
             tlBox.Add(tlScroll);
             var opt = El(tlBox, "ae-row");          // 아래에서 레이어 속성 줄 오른쪽 끝(타임라인 칸 바깥 위 · 오른쪽)으로 옮김
             opt.style.marginBottom = 0;
-            pinBtn = Btn(opt, "캐릭터가 이 동작 고정", () => { Pin = !Pin; Refresh(); }, "결투 · 미리보기 캐릭터가 이 동작을 계속 재생");
+            pinBtn = Btn(opt, "캐릭터가 이 동작 고정", () => { Pin = !Pin; Refresh(); }, "실제 플레이어가 이 동작(고른 프레임)을 보여 줘요 · 연출 탭 순간 미리보기 중엔 그쪽이 우선");
 
             // ── 색: 떠 있는 ‘컬러’ 창(2026/11/30) — 어디든 옮기고 접을 수 있음. 작업실에선 오른쪽 아래가 처음 자리(FloatColorsIn)
             //    옆 칸이 없어진 만큼 그림 칸이 넓어진다(높은 해상도 그림용)

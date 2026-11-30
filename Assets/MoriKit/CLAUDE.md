@@ -47,7 +47,7 @@
 
 ## 내보내기
 
-- 예전 내보내기(그림 · 연출 카드 · 런타임 옮기기)는 잠겨 있다(`Tool/KitExport.cs`의 `KitExport.Locked`). 메인 폴더에 킷 전용 형식으로 썼기 때문이다.
+- 예전 내보내기(그림 · 연출 카드 · 런타임 옮기기 — KitExport)는 2026/11/30 정리 6에서 지웠다. 메인 폴더에 킷 전용 형식으로 썼기 때문이다. PNG 만들기만 `KitPng` 로 남김.
 - 지금 쓰는 내보내기는 메인 형식으로 바로 쓴다: `MainClipExport`(연출 클립), `BossArtExport`(압축 패턴 고화질 프레임 → `Assets/Resources/BossHiRes/...`).
 - 킷 → 메인 의존이 허용되었으므로, 앞으로는 내보내기보다 **메인 데이터를 직접 편집하는 방식**을 먼저 고려한다.
 
@@ -64,6 +64,8 @@
 - 2026/11/30 정리 3 · 4: 스타일(MoriStage.uss)에서 안 쓰는 규칙 · 덮인 줄을 뺐고 MoriUI.uss 는 불러오지 않는다(새 클래스 이름은 다른 USS 와 겹치지 않게 머리말을 붙인다 — 예: ws- · fd- · wb-).
   도트 편집기는 partial 로 나눴다: SpriteEditor.cs(필드 · 생성자 · 열고 닫기) + .FileWindow · .Menus · .Drawing · .Timeline · .Import · .Selection · .Export · .Keys.
   **필드(특히 static 초기값)는 SpriteEditor.cs 한 곳에만 둔다** — partial 파일 사이 static 초기화 순서는 정해져 있지 않다.
+- 2026/11/30 정리 6: 연출 탭도 partial 로 나눔(CardPanel.cs + .Moments · .Build · .Tweak · .Timeline, 필드는 CardPanel.cs 에만). 작업실의 ‘킷 결투장이면’ 갈래 제거,
+  F2 · F5 등 쓰지 않는 키 · 리듬 입력(Keys) · ReadyPlay · 예전 프리팹 연결(prefabs.json · FxStore) · KitExport 를 지웠다. 메인 코드 수정 내역은 Assets/MoriKit/MAIN-CHANGES.md.
   작업실 미리보기는 늘 실제 게임(RealGameView · RealFx). 킷은 더 이상 게임의 프레임 설정(수직 동기화 · 프레임 상한)을 바꾸지 않는다.
 - 킷은 플레이를 시작하면 숨긴 채로 시작한다(F10 으로 연다).
 - 작업실 미리보기 칸 = 실제 전투 화면(`Tool/RealGameView.cs`): 메인 카메라 · 게임 화면 정보(BattleStageView) · IMGUI 표시를 화면 크기 텍스처로 받아 칸에 줄여 넣는다.

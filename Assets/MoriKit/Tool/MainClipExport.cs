@@ -84,7 +84,7 @@ namespace Mori.Client
                 var list = new List<string>();
                 for (int i = 0; i < a.Frames.Length; i++)
                 {
-                    var png = KitExport.Png(a.Frames[i]);
+                    var png = KitPng.Png(a.Frames[i]);
                     if (png == null) continue;
                     string p = $"{dir}/{Safe(a.Key)}_{i:00}.png";
                     File.WriteAllBytes(Full(p), png);

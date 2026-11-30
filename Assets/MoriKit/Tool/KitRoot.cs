@@ -88,7 +88,6 @@ namespace Mori.Client
             {
                 if (e.keyCode == KeyCode.Escape) { Back(); e.StopPropagation(); }
             }, TrickleDown.TrickleDown);
-            Keys.Hook();
             LayoutGuard.Watch(root);
             Workshop.Show();
             // 2026/11/30 : 플레이를 시작하면 킷은 늘 숨긴 채로 시작 — F10 을 눌러야 작업실이 나온다
