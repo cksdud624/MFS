@@ -74,7 +74,7 @@ namespace Mori.Client
             doc = gameObject.AddComponent<UIDocument>();
             doc.panelSettings = panel;
             root = doc.rootVisualElement;
-            foreach (var name in new[] { "MoriUI", "MoriMeta", "MoriStage", "MoriScroll" })
+            foreach (var name in new[] { "MoriMeta", "MoriStage", "MoriScroll" })     // 2026/11/30 : MoriUI(예전 트레이딩 게임 화면)는 킷이 쓰지 않아 뺐다
             {
                 var sh = Resources.Load<StyleSheet>(name);
                 if (sh != null) root.styleSheets.Add(sh);
