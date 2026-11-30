@@ -33,7 +33,8 @@ namespace InGame.Battle
 
         private void OnGUI()
         {
-            if (Event.current.type != EventType.Repaint) return;
+            if (Event.current.type != EventType.Repaint || BattleStageView.HiddenForTools) return;
+            using var toolTarget = ToolScreenTarget.BeginGui();
             if (_white == null)
             {
                 _white = new Texture2D(1, 1);

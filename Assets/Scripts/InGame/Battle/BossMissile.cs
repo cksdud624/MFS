@@ -86,6 +86,8 @@ namespace InGame.Battle
             _position += _velocity * deltaTime;
             transform.rotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(_velocity.y, _velocity.x) * Mathf.Rad2Deg);
 
+            //작업 도구 판정 보기 (2026/11/30): 에디터 · 개발용 빌드에서 켜져 있을 때만 기록한다
+            HitShapeLog.Circle(_position, BossMissileRadius, "유도탄");
             int count = Physics2D.OverlapCircleNonAlloc(_position, BossMissileRadius, _overlaps);
             for (int i = 0; i < count; i++)
             {

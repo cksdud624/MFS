@@ -75,6 +75,8 @@ namespace InGame.Battle
             //던진 맵: 닿기 직전(이만큼 앞)에 카운터 자세면 부서진다
             if (_breakable && TryBreak(position)) return;
 
+            //작업 도구 판정 보기 (2026/11/30): 에디터 · 개발용 빌드에서 켜져 있을 때만 기록한다
+            HitShapeLog.Box(position, _size, 0f, "벽 위험물");
             int count = Physics2D.OverlapBoxNonAlloc(position, _size, 0f, _overlaps);
             for (int i = 0; i < count; i++)
             {

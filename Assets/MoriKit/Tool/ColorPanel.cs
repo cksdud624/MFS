@@ -49,16 +49,30 @@ namespace Mori.Client
             subChip = Chip(chips, "서브", Swap);
             clearChip = Chip(chips, "투명", () => { UseClear = true; Fire(); });
             clearChip.AddToClassList("cp-chip--clear");
-            var sw = new Button(Swap) { text = "⇄", tooltip = "메인 · 서브 바꾸기" }; sw.AddToClassList("ae-btn"); chips.Add(sw);
+            var sw = new Button(Swap) { text = "바꿈", tooltip = "메인 · 서브 바꾸기" }; sw.AddToClassList("ae-btn"); chips.Add(sw);
             hex = new TextField { value = "#FFFFFFFF" };
             hex.AddToClassList("ae-text");
             hex.RegisterCallback<FocusOutEvent>(_ => ApplyHex());
             hex.RegisterCallback<KeyDownEvent>(e => { if (e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter) ApplyHex(); });
-            chips.Add(hex);
+            hex.style.flexGrow = 0; hex.style.width = 104; hex.style.minWidth = 90;   // 색 값 칸은 슬라이더 방식 줄 끝에(아래에서 옮김)
+
+            // 2026/11/30 UI 정리(클립 스튜디오 배치): 위 = 서클(왼쪽) · 세트(오른쪽), 아래 = 슬라이더(가로 전체)
+            var topRow = El(Root, "ae-row");
+            topRow.style.alignItems = Align.FlexStart;
+            topRow.style.marginBottom = 2;
+            var paneCircle = El(topRow, "ae-col");
+            var paneSet = El(topRow, "ae-col");
+            paneSet.style.flexGrow = 1;
+            paneSet.style.flexShrink = 1;
+            paneSet.style.minWidth = 0;
+            paneSet.style.marginLeft = 8;
+            var paneSlider = El(Root, "ae-col");
+            // 제목 줄(컬러 서클 · 세트 · 슬라이더)은 뺌 — 창 높이를 줄여 화면 안에 다 들어오게(2026/11/30)
+            // 칩(메인 · 서브 · 투명 · 바꾸기 · 색 값)은 서클 아래(클립 스튜디오처럼 서클 칸 안)
+            chips.RemoveFromHierarchy();
 
             // ── 컬러 서클
-            Title(Root, "컬러 서클");
-            var circle = El(Root, "cp-circle");
+            var circle = El(paneCircle, "cp-circle");
             circle.style.width = CIRCLE; circle.style.height = CIRCLE;
             ringTex = MakeRing();
             svTex = new Texture2D(48, 48, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
@@ -88,8 +102,7 @@ namespace Mori.Client
             circle.RegisterCallback<PointerUpEvent>(e => { dragRing = dragSv = false; circle.ReleasePointer(e.pointerId); });
 
             // ── 컬러 세트
-            Title(Root, "컬러 세트");
-            var sb = El(Root, "ae-wrap");
+            var sb = El(paneSet, "ae-wrap");
             Btn(sb, "+ 추가", () => { palette.Add(Main); selSwatch = palette.Count - 1; SavePalette(); BuildSet(); }, "지금 메인 색을 세트에 추가");
             Btn(sb, "삭제", () => { if (selSwatch >= 0 && selSwatch < palette.Count) { palette.RemoveAt(selSwatch); selSwatch = -1; SavePalette(); BuildSet(); } }, "고른 칸 빼기(오른쪽 클릭도 됨)");
             Btn(sb, "표준 세트로", () => { palette = Standard(); selSwatch = -1; SavePalette(); BuildSet(); }, "기본 48색으로 되돌리기");
@@ -99,17 +112,19 @@ namespace Mori.Client
                 foreach (var c in ToneMix.Ramp(Main, Sub, 5, rampHue)) if (!palette.Contains(c)) palette.Add(c);
                 selSwatch = -1; SavePalette(); BuildSet();
             }, "메인 색 → 보조 색 사이 중간색 5개를 세트에 추가(톤 잇기 색조 이동 설정을 따름)");
-            setGrid = El(Root, "cp-set");
+            setGrid = El(paneSet, "cp-set");
 
             // ── 컬러 슬라이더
-            Title(Root, "컬러 슬라이더");
-            var mb = El(Root, "ae-wrap");
+            var mb = El(paneSlider, "ae-wrap");
             foreach (var m in new[] { "RGB", "HSV", "CMYK" })
             {
                 var mm = m;
                 modeBtns[m] = Btn(mb, m, () => { mode = mm; BuildSliders(); Refresh(); }, null);
             }
-            sliders = El(Root, "cp-sliders");
+            mb.Add(hex);
+            sliders = El(paneSlider, "cp-sliders");
+            paneCircle.Add(chips);
+            chips.style.maxWidth = CIRCLE + 8;
 
             LoadPalette();
             BuildSet();

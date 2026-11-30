@@ -30,6 +30,21 @@ namespace InGame.Component.Controller.Boss.Commands
         //2026/11/29 : 마지막 좁히기가 다 됐을 때의 바닥 윗면 · 천장 아랫면 (명세서 P2-02 데미지 기둥이 이 공간 안에서만 나오게 그대로 쓴다)
         public static float SqueezedFloorTop { get; private set; }
         public static float SqueezedCeilingBottom { get; private set; }
+        //2026/11/30 : 마지막 좁히기로 세운 덩어리들 (압축 패턴이 길어지면 유지를 늘린다)
+        private static readonly System.Collections.Generic.List<BossTerrainBlock> _blocks = new();
+
+        /// <summary>
+        /// 지금 좁혀져 있으면 그 시각(Time.time)까지 유지를 늘린다 (2026/11/30). 압축 패턴(CompressCycles)의 고화질 그림이 길게 지나가
+        /// 사이클이 표의 유지 박보다 늦게 끝날 때 맵이 먼저 풀리지 않게 한다. 표의 유지가 더 길면 그대로 둔다
+        /// </summary>
+        public static void ExtendHold(float holdEnd)
+        {
+            if (!IsSqueezed) return;
+            bool extended = false;
+            foreach (var block in _blocks)
+                if (block != null && block.ExtendHold(holdEnd)) extended = true;
+            if (extended) _squeezedUntil = Mathf.Max(_squeezedUntil, holdEnd + BossAirMotion.Beats(BossSqueezeLeadBeats));
+        }
 
         public override async UniTask Run(ControllerBossAI boss, CancellationToken cancellationToken)
         {
@@ -38,7 +53,8 @@ namespace InGame.Component.Controller.Boss.Commands
             if (arena.width <= 1f) return;
             //2026/11/29 : 결투자 발밑이 아니라 결투장 위에서부터 내려가며 찾은 단단한 땅(한쪽 발판 · 움직이는 덩어리는 지나침).
             //예전에는 결투자가 가운데 높은 발판 위(또는 공중)에 있으면 그 발판 높이에서 바닥이 솟아 좁혀진 공간이 엉뚱한 높이에 생겼다
-            float floorY = BossBeatKit.FindSolidGround(arena.center.x, arena.yMax - 0.5f);
+            //박힌 낙하 기둥도 지나친다 (기둥 윗면에서 바닥이 솟아 플레이어가 그 아래로 빠져나가던 것)
+            float floorY = BossBeatKit.FindSolidGround(arena.center.x, arena.yMax - 0.5f, true);
             float ceilingY = BossAirMotion.GetCeiling(boss, floorY, arena.center.x);
             //바닥(천장)에 깜빡이는 예고를 먼저 띄우고 그 뒤에 움직인다 (반응할 틈)
             float riseStart = Time.time + BossAirMotion.Beats(BossFloorWarningBeats);
@@ -60,12 +76,13 @@ namespace InGame.Component.Controller.Boss.Commands
                 SqueezedFloorTop = floorY + floorRise;
                 SqueezedCeilingBottom = ceilingY - ceilingDrop;
             }
+            if (floorRise > 0f || ceilingDrop > 0f) _blocks.Clear();
             if (ceilingDrop > 0f) _ceilingSqueezed = true;
             else if (floorRise > 0f) _ceilingSqueezed = false;
             if (floorRise > 0f)
-                BossTerrainBlock.SpawnFloor(arena.xMin, arena.xMax, floorY, floorRise, riseEnd, holdEnd, lowerEnd, 0f, false).WithWarning(riseStart);
+                _blocks.Add(BossTerrainBlock.SpawnFloor(arena.xMin, arena.xMax, floorY, floorRise, riseEnd, holdEnd, lowerEnd, 0f, false).WithWarning(riseStart));
             if (ceilingDrop > 0f)
-                BossTerrainBlock.SpawnCeiling(arena.xMin, arena.xMax, ceilingY, ceilingDrop, riseEnd, holdEnd, lowerEnd).WithWarning(riseStart);
+                _blocks.Add(BossTerrainBlock.SpawnCeiling(arena.xMin, arena.xMax, ceilingY, ceilingDrop, riseEnd, holdEnd, lowerEnd).WithWarning(riseStart));
             BattleSfx.Play(BattleSynth.SfxGate, 0.8f, 0.7f);
             //예고가 끝나 솟기 시작할 때까지 기다린 뒤 다음 명령으로 (뒤 명령 · 패턴 순서가 예고만큼 같이 밀린다)
             await WaitUntil(riseStart, cancellationToken);

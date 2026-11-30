@@ -139,8 +139,12 @@ namespace Mori.Client
         static float pollT;
 
         /// <summary>매 프레임(메인 스레드). 파일 살피기 · 다 읽은 결과 바꿔 끼우기.</summary>
+        static int tickFrame = -1;
         public static void Tick(float dt)
         {
+            // 2026/11/30 : 결투장 그리기 · 작업실 두 곳에서 불러도 한 프레임에 한 번만
+            if (Time.frameCount == tickFrame) return;
+            tickFrame = Time.frameCount;
             while (done.TryDequeue(out var a))
             {
                 try { a(); } catch (Exception e) { LastError = e.Message; Debug.LogWarning("[Mori] 그림 적용 실패: " + e); }

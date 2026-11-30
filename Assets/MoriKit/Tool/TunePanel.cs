@@ -990,6 +990,11 @@ namespace Mori.Client
             Btn(mr, "메인 클립 내보내기", true, () => Dialog.Confirm("메인 클립 내보내기", "메인 Animation 폴더의 1001(플레이어) · 1004(결투자) 클립을 킷 그림으로 바꿔 써요(원본은 백업). 진행할까요?", "내보내기", false, () => Status(Try(MainClipExport.Export))));
             Btn(mr, "백업 열기", false, () => { var d = System.IO.Path.Combine(KitBackup.Dir, "메인클립"); System.IO.Directory.CreateDirectory(d); KitBackup.Open(d); });
 
+            //2026/11/30 보스 연출 고화질 그림 (메인 압축 패턴이 Resources 에서 바로 읽는다)
+            var ba = Section("보스 연출 그림 내보내기(압축 패턴)", "킷 그림 boss-compress-front(초근경 · 카메라를 가리며 지나감) · boss-compress-back(원경 · 뒤로 작게 지나감)을 메인 Assets/Resources/BossHiRes/CompressFront · CompressBack 에 PNG 로 내요. 그 폴더의 예전 그림은 지우고 새로 써요. 여러 컷이면 메인이 이름순으로 애니메이션으로 틀어요. 플레이 중에 내보내도 다음 압축 패턴부터 바로 바뀐 그림이 나와요.");
+            var bar = new VisualElement(); bar.AddToClassList("tp-foot"); ba.Add(bar);
+            Btn(bar, "보스 연출 그림 내보내기", true, () => Status(Try(BossArtExport.Export)));
+
             var ex = Section("MFS 로 내보내기(킷을 빼기 전에)", KitExport.Locked ? "지금은 잠겨 있어요 — 메인(MFS) 형식(.anim 클립 · 이펙트 프리팹)으로 바꾸는 중이라, 눌러도 메인 폴더에 아무것도 쓰지 않아요." : "게임이 쓸 것만 킷 밖으로. 그림 = 컷마다 스프라이트 PNG(PPU = 그림 크기 탭의 1U px · 도트 그대로 · 발밑 가운데) + 컷 길이 json. 연출 카드 = StreamingAssets/fx-cards(게임의 MoriFxPlayer 가 읽는 곳). 게임 쪽 파일은 덮어써요(연결 유지).");
             var gl = Lbl("그림 → " + KitExport.GameDir + "/Sprites", "tp-spec");
             ex.Add(gl);

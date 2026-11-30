@@ -579,7 +579,8 @@ namespace InGame.Component
 
             _advanceSteps--;
             var velocity = _advanceVelocity;
-            if (IsLedgeAhead(velocity.x))
+            //2026/11/29 : 플레이어는 낭떠러지 끝에서도 공격 전진을 막지 않는다 (대시와 같다: 그대로 나아가 떨어진다). 결투자만 끝에서 멈춘다
+            if (_objectContext.Team != Team.Player && IsLedgeAhead(velocity.x))
                 velocity.x = 0f;
             return velocity;
         }

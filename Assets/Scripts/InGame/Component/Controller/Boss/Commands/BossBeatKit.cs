@@ -138,6 +138,8 @@ namespace InGame.Component.Controller.Boss.Commands
             var context = boss.Context;
             var gameContext = boss.GameContext;
             if (gameContext == null) return null;
+            //작업 도구 판정 보기 (2026/11/30): 에디터 · 개발용 빌드에서 켜져 있을 때만 기록한다
+            HitShapeLog.Box(center, size, angle, "보스 공격");
             int count = Physics2D.OverlapBoxNonAlloc(center, size, angle, Overlaps);
             for (int i = 0; i < count; i++)
             {
@@ -208,7 +210,10 @@ namespace InGame.Component.Controller.Boss.Commands
         }
 
         /// <summary>그 가로 자리에서 위(fromY)부터 내려가며 처음 만나는 단단한 땅 (한쪽 발판 · 움직이는 덩어리는 지나친다). 없으면 fromY 아래 FindFloor</summary>
-        public static float FindSolidGround(float x, float fromY)
+        public static float FindSolidGround(float x, float fromY) => FindSolidGround(x, fromY, false);
+
+        /// <summary>skipPillars면 박힌 낙하 기둥도 지나친다 (2026/11/29: 압축 바닥을 정할 때 기둥 윗면을 바닥으로 잡아 압축이 공중에 생기던 것)</summary>
+        public static float FindSolidGround(float x, float fromY, bool skipPillars)
         {
             var hits = Physics2D.RaycastAll(new Vector2(x, fromY), Vector2.down, 60f);
             foreach (var hit in hits)
@@ -216,6 +221,7 @@ namespace InGame.Component.Controller.Boss.Commands
                 var collider = hit.collider;
                 if (collider == null || collider.isTrigger || hit.distance < 0.01f || hit.normal.y < 0.5f || !collider.CompareTag(TagMap)) continue;
                 if (collider.TryGetComponent<InGame.World.OneWayPlatform>(out _)) continue;
+                if (skipPillars && collider.GetComponentInParent<BossFallingPillar>() != null) continue;
                 var body = collider.attachedRigidbody;
                 if (body != null && body.bodyType != RigidbodyType2D.Static) continue;
                 return hit.point.y;

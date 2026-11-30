@@ -114,6 +114,16 @@ namespace Mori.Client
         Row R => rows.Count == 0 ? null : rows[Mathf.Clamp(ri, 0, rows.Count - 1)];
         Cel CurCel => frames.Count == 0 || rows.Count == 0 ? null : F.Cels[Mathf.Clamp(ri, 0, rows.Count - 1)];
         float MsOf(int f) => frames[f].Dur * 1000f / fps;
+        // 2026/11/30 : 작업실 미리보기가 실제 전투 화면일 때 쓰는 것
+        Button boxesBtn;
+        /// <summary>지금 고른 프레임이 시작하는 시각(ms) — ‘캐릭터가 이 동작 고정’ 을 실제 플레이어에 입힐 때</summary>
+        public float FrameStartMs { get { float ms = 0; for (int i = 0; i < fi && i < frames.Count; i++) ms += MsOf(i); return ms; } }
+        /// <summary>숨겨 둔 킷 결투장에만 듣는 단추를 숨긴다(판정 보기 → 작업 오버레이 ‘판정 보기’ 를 쓴다)</summary>
+        public void HideStageOnlyButtons()
+        {
+            if (boxesBtn != null) boxesBtn.style.display = DisplayStyle.None;
+            if (pinBtn != null) pinBtn.tooltip = "실제 플레이어가 이 동작(고른 프레임)을 보여 줘요 · 연출 탭 순간 미리보기 중엔 그쪽이 우선";
+        }
 
         // ───────── 도구 상태 ─────────
         Tool tool = Tool.Pen;
@@ -196,8 +206,10 @@ namespace Mori.Client
         static readonly string[] ALIGN = { "원본", "발밑", "몸통" };
         SpriteSheet.Align alignMode = SpriteSheet.Align.Body;
 
+        readonly bool workshopMode;          // 작업실 안(true) · 따로 뜬 편집기(false)
         public SpriteEditor(VisualElement parent, bool full)
         {
+            workshopMode = full;
             Root = new VisualElement { focusable = true };
             Root.AddToClassList("ae");
             Root.AddToClassList(full ? "ae--full" : "ae--dock");
@@ -217,12 +229,33 @@ namespace Mori.Client
 
             // ── 머리
             var hd = El(Root, "ae-hd");
-            title = Lbl(hd, "도트 편집기", "ae-title");
-            gridBtn2 = Btn(hd, "격자 켬", ToggleGrid, "픽셀 격자 켜기 · 끄기(확대했을 때 보이는 칸 선)");
-            bgBtn = Btn(hd, "배경: 어두운 체크", CycleBg, "작업 창 배경 바꾸기 — 어두운 체크 · 밝은 체크 · 흰색 · 검정");
-            Btn(hd, "도움말 ?", () => helpBox.style.display = helpBox.resolvedStyle.display == DisplayStyle.None ? DisplayStyle.Flex : DisplayStyle.None, "단축키 · 작업 순서");
-            Btn(hd, "단축키", ToggleKeys, "단축키 바꾸기 · 초기값 · 프리셋");
-            Btn(hd, "내보내기", ToggleExport, "한 장짜리 스프라이트 시트(PNG + json) · 프레임별 PNG 로 내보내기 — PSD 저장과 따로");
+            hd.AddToClassList("wb-bar");                        // 2026/11/30 : 작업실 머리 줄 — 미리보기 머리 줄과 같은 높이 · 간격(iOS 처럼 촘촘하고 고르게)
+            title = Lbl(hd, full ? "작업실" : "도트 편집기", "ae-title");
+            // 2026/11/30 UI 정리(시안 그대로): 메뉴(파일 · 편집 · 캔버스 · 보기) · 지금 그림 칩 · 저장 상태 · 오른쪽에 도움말 · 게임에 넣기 · 저장
+            var mFile = Menu(hd, "파일");
+            MenuItem(mFile, "열기 · 새로 만들기…", OpenFiles, "분류(플레이어 · 결투자 · 보스 연출 …) · 찾기 · 새 동작");
+            MenuItem(mFile, "가져오기…", () => { ShowDlg(imDlg); BuildImports(); }, "import 폴더의 PNG · JPG · PSD 가져오기");
+            MenuItem(mFile, "내보내기…", ToggleExport, "한 장짜리 스프라이트 시트(PNG + json) · 프레임별 PNG 로 내보내기 — PSD 저장과 따로");
+            MenuItem(mFile, "게임에 넣기", GameExport, "캐릭터 동작은 메인 애니메이션 클립으로, 압축 패턴 그림은 고화질 그림 폴더로");
+            MenuItem(mFile, "저장 폴더 열기", OpenSaveFolder, "Assets/MoriKit/Data~/Fight");
+            var mEdit = Menu(hd, "편집");
+            MenuItem(mEdit, "되돌리기 (Ctrl+Z)", Undo, "한 단계 되돌리기");
+            MenuItem(mEdit, "다시하기 (Ctrl+Y)", Redo, "되돌린 것 다시");
+            MenuItem(mEdit, "단축키 바꾸기…", ToggleKeys, "단축키 바꾸기 · 초기값 · 프리셋");
+            var mCanvas = Menu(hd, "캔버스");
+            MenuItem(mCanvas, "그림 설정…", () => ShowDlg(cvDlg), "캔버스 크기 · 발밑 선 · 기준점(발밑 · 가운데)");
+            var mView = Menu(hd, "보기");
+            gridBtn2 = MenuItem(mView, "격자 켬", ToggleGrid, "픽셀 격자 켜기 · 끄기(확대했을 때 보이는 칸 선)");
+            bgBtn = MenuItem(mView, "배경: 어두운 체크", CycleBg, "작업 창 배경 바꾸기 — 어두운 체크 · 밝은 체크 · 흰색 · 검정");
+            var sep = new VisualElement(); sep.AddToClassList("wb-sep"); hd.Add(sep);
+            // 지금 그림 칩: 분류 › 이름 · 크기 · fps · 기준 ▾ (누르면 파일 열기)
+            fileChip = Btn(hd, "", OpenFiles, "눌러서 다른 그림 열기 · 새로 만들기");
+            fileChip.AddToClassList("wb-chip");
+            saveState = Lbl(hd, "", "wb-state");
+            var hdGap = new VisualElement(); hdGap.style.flexGrow = 1; hd.Add(hdGap);
+            Btn(hd, "? 도움말", () => helpBox.style.display = helpBox.resolvedStyle.display == DisplayStyle.None ? DisplayStyle.Flex : DisplayStyle.None, "단축키 · 작업 순서");
+            var ge = Btn(hd, "게임에 넣기", GameExport, "지금 그림을 게임에 넣기 — 캐릭터 동작은 메인 애니메이션 클립으로, 압축 패턴 그림은 고화질 그림 폴더로");
+            ge.AddToClassList("wb-blue");
             Btn(hd, "저장", OpenSaveDlg, "작업 원본(PSD) 저장 — 창에서 미리 보고 저장 · 저장 폴더 열기(Ctrl+S = 창 없이 바로 저장)", "ae-btn--main");
             if (!full) Btn(hd, "닫기 (F3)", Hide, "닫기(자동 저장)");
             helpBox = El(Root, "ae-help");
@@ -318,7 +351,13 @@ namespace Mori.Client
             selEl = Abs(canvasHost); selEl.generateVisualContent += DrawSel;
             overlay = Abs(canvasHost); overlay.generateVisualContent += DrawOverlay;
             foreach (var v in new[] { checker, img, gridEl, selEl, overlay }.Concat(onionEls)) v.pickingMode = PickingMode.Ignore;
-            info = Lbl(main, "", "ae-note");
+            // 좌표 줄: 왼쪽 = 좌표 · 확대 …, 오른쪽 = 파일 알림(그림 칸 바깥 아래에 빨판상어처럼 붙은 꼬리표)
+            infoRow = new VisualElement();
+            infoRow.style.flexDirection = FlexDirection.Row; infoRow.style.alignItems = Align.FlexStart; infoRow.style.flexShrink = 0;
+            main.Add(infoRow);
+            view.style.marginBottom = 0;
+            info = Lbl(infoRow, "", "ae-note");
+            info.style.flexGrow = 1; info.style.flexShrink = 1; info.style.marginTop = 3; info.style.marginBottom = 2;
             BuildXfBar(main);
 
             // 타임라인 조작
@@ -401,26 +440,36 @@ namespace Mori.Client
             tlScroll.Add(timeline);
             HookTimelinePan();
 
-            var opt = El(main, "ae-wrap");
+            // 2026/11/30 : ‘캐릭터가 이 동작 고정’ 등은 레이어 · 프레임 칸 오른쪽 위 구석에 얹음(줄 하나 차지하지 않게)
+            //   타임라인 오른쪽에 빈자리를 두어, 프레임이 많아도 옆으로 굴리면 단추 밑에서 빠져나옴
+            tlBox = new VisualElement();
+            tlBox.style.flexShrink = 0;
+            main.Insert(main.IndexOf(tlScroll), tlBox);
+            tlBox.Add(tlScroll);
+            var opt = El(tlBox, "ae-row");          // 아래에서 레이어 속성 줄 오른쪽 끝(타임라인 칸 바깥 위 · 오른쪽)으로 옮김
+            opt.style.marginBottom = 0;
             pinBtn = Btn(opt, "캐릭터가 이 동작 고정", () => { Pin = !Pin; Refresh(); }, "결투 · 미리보기 캐릭터가 이 동작을 계속 재생");
             if (!full) freezeBtn = Btn(opt, "결투 멈춤", () => { Freeze = !Freeze; Refresh(); }, "편집하는 동안 결투를 멈춤");
-            Btn(opt, "판정 보기", () => StageField.ShowBoxes = !StageField.ShowBoxes, "몸판정 · 공격 판정 겹쳐 보기");
+            boxesBtn = Btn(opt, "판정 보기", () => StageField.ShowBoxes = !StageField.ShowBoxes, "몸판정 · 공격 판정 겹쳐 보기");
 
-            // ── 오른쪽: 색 · 레이어 속성 · 캔버스 · 파일
-            var side = new ScrollView(ScrollViewMode.Vertical);
-            side.AddToClassList("ae-side");
-            body.Insert(1, side);                       // 도구 오른쪽 · 캔버스 왼쪽(클립 스튜디오처럼 색은 왼쪽)
-            colors = new ColorPanel(side);
+            // ── 색: 떠 있는 ‘컬러’ 창(2026/11/30) — 어디든 옮기고 접을 수 있음. 작업실에선 오른쪽 아래가 처음 자리(FloatColorsIn)
+            //    옆 칸이 없어진 만큼 그림 칸이 넓어진다(높은 해상도 그림용)
+            BuildColorWindow();
+            colors = new ColorPanel(colorBody);
             // 색을 바꾸면 펜으로 — ‘찍고→펜’ 을 켰을 때만(기본 끔: 고른 도구 그대로)
             ToneUi();                                   // 색 패널이 생긴 뒤 색 계단 색조 이동을 맞춤
             colors.Changed += () => { if (pickToPen && (tool == Tool.Eraser || tool == Tool.Picker || tool == Tool.Hand || tool == Tool.LassoErase || IsSelTool(tool))) SetTool(Tool.Pen); };
 
-            Sec(side, "레이어 속성", "고른 레이어(모든 프레임에 적용)");
-            rowProps = El(side, "ae-col");
-            var rn = El(rowProps, "ae-row");
+            // 2026/11/30 UI 정리(클립 스튜디오처럼): 레이어 속성은 타임라인 바로 위 한 줄(레이어 팔레트 머리)
+            rowProps = new VisualElement(); rowProps.AddToClassList("ae-wrap"); main.Insert(main.IndexOf(tlBox), rowProps);
+            PackControlRows(main);
+            Lbl(rowProps, "레이어", "ae-k");
+            // 한 줄에 바로 늘어놓음(안쪽 묶음 없이) — 묶음이 접히며 아래가 타임라인에 가려지던 것 고침
+            var rn = rowProps;
             rowName = new TextField(); rowName.AddToClassList("ae-text"); rn.Add(rowName);
+            rowName.style.flexGrow = 0; rowName.style.width = 96; rowName.style.minWidth = 60;
             rowName.RegisterCallback<FocusOutEvent>(_ => { if (R != null && !readOnly && rowName.value != R.Name && rowName.value.Trim().Length > 0) { SnapStruct(); R.Name = UniqueRowName(rowName.value.Trim(), R); rowName.SetValueWithoutNotify(R.Name); dirty = true; RebuildTimeline(); } });
-            var rp = El(rowProps, "ae-wrap");
+            var rp = rowProps;
             visBtn = Btn(rp, "보임", () => { if (R == null) return; bool v = !R.Visible; RowProp(r => r.Visible = v); }, "보이기 · 숨기기(고른 레이어 모두)");
             lockBtn = Btn(rp, "잠금", () => { if (R == null) return; bool v = !R.Locked; RowProp(r => r.Locked = v); }, "잠그면 그려지지 않음(고른 레이어 모두)");
             clipBtn = Btn(rp, "클리핑", () => { if (R == null) return; bool v = !R.Clip; RowProp(r => r.Clip = v); }, "아래 레이어에 클리핑(고른 레이어 모두)");
@@ -429,15 +478,94 @@ namespace Mori.Client
             rowOp.RegisterValueChangedCallback(e => { if (R == null || readOnly) return; double v = Mathf.Clamp(e.newValue, 0, 100) / 100.0; RowProp(r => r.Opacity = v); });
             Lbl(rp, "%", "ae-k");
             // 레이어 통째 복사 · 끼워 넣기(오른쪽 칸 — 가운데 버튼 줄이 늘어나 화면이 눌리지 않게 여기에)
-            var lcp = El(rowProps, "ae-wrap");
+            var lcp = rowProps;
             Btn(lcp, "레이어 복사", CopyLayers, "고른 레이어들을 모든 프레임 그림까지 통째로 복사(Ctrl+Alt+C) — 여러 개는 타임라인 레이어 이름을 Ctrl · Shift+누르기");
             Btn(lcp, "레이어 붙여넣기", PasteLayers, "복사한 레이어들을 지금 레이어 위에 끼워 넣기(Ctrl+Alt+V) — 다른 동작에도. 프레임이 모자라면 보탬 · 이어 쓰던 칸도 그대로");
+            // ‘캐릭터가 이 동작 고정’ 등: 타임라인 칸 바깥, 바로 위 줄의 오른쪽 끝(따로 줄을 차지하지 않게)
+            rowProps.style.flexGrow = 1;
+            rowProps.style.alignSelf = Align.Stretch;
+            rowProps.style.alignContent = Align.FlexEnd;
+            rowProps.Add(opt);
+            rowProps.style.marginBottom = 0;
+            opt.style.marginLeft = StyleKeyword.Auto;
+            opt.style.alignSelf = Align.FlexEnd;
+            // 타임라인 칸 위 테두리에 빨판상어처럼 붙은 꼬리표 모양(아래 테두리 · 아래 모서리 없음)
+            foreach (var b in opt.Children())
+            {
+                var bs = b.style;
+                bs.marginBottom = 0;
+                bs.borderBottomWidth = 0;
+                bs.borderBottomLeftRadius = bs.borderBottomRightRadius = 0;
+                bs.borderTopLeftRadius = bs.borderTopRightRadius = 6;
+            }
 
-            Sec(side, "캔버스", "캔버스만 = 그림 크기 그대로 판만 넓히거나 자름(아래 가운데 = 발 기준) · 그림째 = 그림도 같이 늘이거나 줄임");
-            var cs = El(side, "ae-row");
+
+            // ── 파일 열기 창(2026/11/30 — 시안 FileOpen 그대로): 머리 줄(제목 · 찾기 · 가져오기 · 폴더 열기 · 닫기)
+            //    · 왼쪽 분류(개수) · 오른쪽 미리 그림 카드(마우스를 올리면 재생) · 아래 새 동작 줄
+            fdDlg = El(Root, "ae-dlg");
+            fdDlg.style.display = DisplayStyle.None;
+            fdDlg.RegisterCallback<PointerDownEvent>(e => { if (e.target == fdDlg) fdDlg.style.display = DisplayStyle.None; });
+            fdCard = El(fdDlg, "fd-card");
+            // 펼침 목록은 바깥을 누르면 닫힘
+            fdCard.RegisterCallback<PointerDownEvent>(e =>
+            {
+                if (fdPop == null) return;
+                if (e.target is VisualElement fdT && (fdT == fdPop || fdPop.Contains(fdT))) return;
+                if (e.target is VisualElement fdT2 && fdPop.userData is VisualElement fdAn && (fdT2 == fdAn || fdAn.Contains(fdT2))) return;   // 펼친 단추를 다시 누르면 그 단추가 닫음
+                FdPopClose();
+            }, TrickleDown.TrickleDown);
+            var fhd = El(fdCard, "fd-hd");
+            Lbl(fhd, "파일 열기", "fd-title");
+            searchField = new TextField { value = "" };
+            searchField.AddToClassList("ae-text"); searchField.AddToClassList("fd-search");
+            searchField.textEdition.placeholder = "이름으로 찾기 (예: attack, compress)";
+            searchField.tooltip = "이름으로 찾기(예: attack · compress) — 비우면 분류별로";
+            searchField.RegisterValueChangedCallback(_ => BuildFiles());
+            fhd.Add(searchField);
+            Btn(fhd, "가져오기…", () => { ShowDlg(imDlg); BuildImports(); }, "import 폴더의 PNG · JPG · PSD 가져오기");
+            Btn(fhd, "폴더 열기", OpenSaveFolder, "저장 폴더 열기(Assets/MoriKit/Data~/Fight)");
+            Btn(fhd, "×", () => fdDlg.style.display = DisplayStyle.None, "닫기 · 창 바깥을 눌러도 닫혀요", "fd-x");
+            var fbody = El(fdCard, "fd-body");
+            catCol = El(fbody, "fd-side");
+            var fmain = El(fbody, "fd-main");
+            var fscroll = new ScrollView(ScrollViewMode.Vertical);
+            fscroll.horizontalScrollerVisibility = ScrollerVisibility.Hidden;
+            fscroll.AddToClassList("fd-scroll");
+            fmain.Add(fscroll);
+            fileList = El(fscroll, "fd-list");
+            // 새 동작: 분류 ▾ · 이름 · 크기 ▾ → 만들고 열기(이미 있으면 그냥 열기)
+            var nk = El(fmain, "fd-new");
+            Lbl(nk, "+ 새 동작", "fd-new-t");
+            Lbl(nk, "분류", "fd-k");
+            newCatBtn = Btn(nk, "", null, "새 동작의 분류(이름 앞에 붙는 말)", "fd-dd");
+            newCatBtn.clicked += () => FdPopOpen(newCatBtn, NEW_CATS.Select(c => (c.name, c.pfx == newPfx, (Action)(() => { newPfx = c.pfx; FdNewUi(); }))).ToList());
+            Lbl(nk, "이름", "fd-k");
+            newName = new TextField { value = "slash" };
+            newName.AddToClassList("ae-text");
+            newName.tooltip = "영문 · 숫자 · - 권장(예: slash · uppercut) — 띄어쓰기는 - 로 바뀌어요. Enter = 만들고 열기";
+            newName.RegisterCallback<KeyDownEvent>(e => { if (e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter) FdCreate(); });
+            nk.Add(newName);
+            Lbl(nk, "크기", "fd-k");
+            newSizeBtn = Btn(nk, "", null, $"새 그림 크기(최대 {MAX})", "fd-dd");
+            newSizeBtn.clicked += () => FdPopOpen(newSizeBtn, NEW_SIZES.Select(s => (s.name, s.w == newW && s.h == newH && !newCustomSize, (Action)(() => { newCustomSize = false; newW = s.w; newH = s.h; FdNewUi(); })))
+                .Concat(new[] { ("직접 적기", newCustomSize, (Action)(() => { newCustomSize = true; FdNewUi(); })) }).ToList());
+            wField = Int(nk, 64); newX = Lbl(nk, "×", "fd-k"); hField = Int(nk, 64);
+            El(nk, "fd-gap");
+            Btn(nk, "만들고 열기", FdCreate, "이 이름으로 열기 — 파일이 없으면 고른 크기의 새 그림(목록에 없는 이름은 ‘내 동작’ 에 추가)", "ae-btn--main");
+            // 지금 연 동작 이름(숨김 — 가져오기 · 내부용)
+            keyField = new TextField { value = "hero-idle" };
+            keyField.style.display = DisplayStyle.None;
+            nk.Add(keyField);
+            fileList.schedule.Execute(TickThumbs).Every(70);
+            FdNewUi();
+
+            // ── 그림 설정: 창으로(캔버스 ▸ 그림 설정) — 캔버스 크기 · 발밑 선 · 기준점
+            cvDlg = Dlg("그림 설정 — 캔버스 · 발밑 선 · 기준점", 620, out var cvCard);
+            Sec(cvCard, "캔버스", "캔버스만 = 그림 크기 그대로 판만 넓히거나 자름(아래 가운데 = 발 기준) · 그림째 = 그림도 같이 늘이거나 줄임");
+            var cs = El(cvCard, "ae-row");
             rwField = Int(cs, 64); Lbl(cs, "×", "ae-k"); rhField = Int(cs, 64);
             lockCanvasBtn2 = Btn(cs, "잠금", ToggleCanvasLock, "캔버스 크기 잠금 켜기 · 끄기");
-            var cs2 = El(side, "ae-wrap");
+            var cs2 = El(cvCard, "ae-wrap");
             Btn(cs2, "캔버스만 바꾸기", () => { if (CanvasLocked()) return; int w = rwField.value, h = rhField.value; AskCanvas($"캔버스만 {W}×{H} → {w}×{h}", () => Resize(w, h)); },
                 "그림은 그대로 두고 판 크기만(넓히면 빈칸 · 줄이면 잘림) — 아래 가운데(발) 기준 · 잠금을 끈 뒤");
             Btn(cs2, "그림째 늘이기 · 줄이기", () => { if (CanvasLocked()) return; int w = rwField.value, h = rhField.value; AskCanvas($"그림째 {W}×{H} → {w}×{h}", () => ScaleCanvas(w, h)); },
@@ -446,62 +574,53 @@ namespace Mori.Client
             Btn(cs2, "¼", () => { if (CanvasLocked()) return; int w = Math.Max(1, W / 4), h = Math.Max(1, H / 4); AskCanvas($"그림째 {W}×{H} → {w}×{h}", () => ScaleCanvas(w, h)); }, "그림째 4분의 1로(예: 256 → 64)");
             Btn(cs2, "×2", () => { if (CanvasLocked()) return; int w = W * 2, h = H * 2; AskCanvas($"그림째 {W}×{H} → {w}×{h}", () => ScaleCanvas(w, h)); }, "그림째 두 배로");
 
-            Sec(side, "발밑 선", "발이 닿는 바닥 줄(캔버스 맨 아래에서 px). 그 아래 = 바닥을 뚫고 나가는 자리(참격 등) — 결투 · MFS 내보내기도 이 선을 바닥에 맞춤");
-            var fr = El(side, "ae-row");
+            Sec(cvCard, "발밑 선", "발이 닿는 바닥 줄(캔버스 맨 아래에서 px). 그 아래 = 바닥을 뚫고 나가는 자리(참격 등) — 결투 · MFS 내보내기도 이 선을 바닥에 맞춤");
+            var fr = El(cvCard, "ae-row");
             Lbl(fr, "아래에서", "ae-k");
             footField = Int(fr, 0);
             footField.tooltip = "0 = 캔버스 맨 아래가 바닥(예전과 같음)";
             footField.RegisterValueChangedCallback(e => SetFoot(e.newValue));
             Lbl(fr, "px", "ae-k");
-            var fr2 = El(side, "ae-wrap");
+            var fr2 = El(cvCard, "ae-wrap");
             Btn(fr2, "아래로 +16", () => ExtendDownAsk(16), "캔버스를 아래로만 16px 늘리고 발밑 선도 16 올림 — 캐릭터는 제자리, 밑에 빈 공간");
             Btn(fr2, "아래로 +32", () => ExtendDownAsk(32), "캔버스를 아래로만 32px 늘리고 발밑 선도 32 올림");
             Btn(fr2, "캐릭터 전체에 맞추기", ApplyFootAll, "같은 캐릭터(hero- 또는 foe-)의 모든 그림 파일을 이 발밑 선으로(파일 이름만 바뀜 — 상태가 바뀔 때 발이 흔들리지 않게)");
             // 캔버스 기준점: 발밑(캐릭터 — 기본) · 가운데(이펙트용 — 폭발 · 참격 · 섬광처럼 한 점에서 퍼지는 그림)
-            Sec(side, "캔버스 기준", "이 그림의 기준점. 발밑 = 캐릭터(캔버스 아래 가운데 · 발밑 선) · 가운데 = 이펙트용(캔버스 정가운데). 이펙트 카드에 넣으면 기준이 자동으로 맞춰지고, MFS 내보내기 피벗도 같아요.");
-            var pv = El(side, "ae-wrap");
+            Sec(cvCard, "캔버스 기준", "이 그림의 기준점. 발밑 = 캐릭터(캔버스 아래 가운데 · 발밑 선) · 가운데 = 이펙트용(캔버스 정가운데). 이펙트 카드에 넣으면 기준이 자동으로 맞춰지고, MFS 내보내기 피벗도 같아요.");
+            var pv = El(cvCard, "ae-wrap");
             pivotBtn = Btn(pv, "기준: 발밑(캐릭터)", TogglePivot, "누를 때마다 발밑(캐릭터) ↔ 가운데(이펙트용) — 파일 이름에 ‘가운데’ 로 저장");
 
-            Sec(side, "파일", "상태를 누르면 열려요(초록 = 파일 있음, 없으면 새로)");
-            fileList = El(side, "ae-wrap");
-            var nk = El(side, "ae-row");
-            keyField = new TextField { value = "hero-idle" }; keyField.AddToClassList("ae-text"); nk.Add(keyField);
-            Btn(nk, "열기", () => OpenKey(keyField.value.Trim().ToLowerInvariant()), "이름으로 열기 · 새로 만들기");
-            Btn(nk, "폴더", OpenSaveFolder, "저장 폴더 열기(Assets/MoriKit/Data~/Fight)");
-            // 자유 프리셋: 정해진 상태(idle · run …) 말고도 원하는 이름의 동작을 목록에 계속 추가
-            // 이름은 편집기 밖의 대화 상자에서 적음 — 편집기 단축키와 절대 부딪히지 않게(입력 중엔 대화 상자만 키를 받음)
-            var cp = El(side, "ae-row");
-            Lbl(cp, "자유 프리셋(이름은 창에서)", "ae-k");
-            var cb = El(side, "ae-wrap");
-            Btn(cb, "+ 플레이어", () => AddCustom("hero-"), "이름 적는 창이 뜸 → hero-이름 으로 목록에 추가하고 열기 — 미리보기 ‘고정’ 이 켜져 있으면 플레이어 자리에 보여요");
-            Btn(cb, "+ 결투자", () => AddCustom("foe-"), "이름 적는 창이 뜸 → foe-이름 으로 목록에 추가하고 열기 — 미리보기 ‘고정’ 이 켜져 있으면 결투자 자리에 보여요");
-            Btn(cb, "+ 기타", () => AddCustom(""), "이름 적는 창이 뜸 → 이름 그대로 추가(이펙트 그림 등 캐릭터가 아닌 것)");
-            Btn(cb, "목록에서 빼기", RemoveCustom, "지금 연 자유 프리셋을 목록에서 뺌(그린 파일은 지우지 않아요)");
-            var ns = El(side, "ae-row");
-            Lbl(ns, "새 그림 크기", "ae-k");
-            wField = Int(ns, 64); Lbl(ns, "×", "ae-k"); hField = Int(ns, 64);
-            var np = El(side, "ae-wrap");
-            foreach (var (n, w, h) in new[] { ("64", 64, 64), ("128", 128, 128), ("256", 256, 256), ("512", 512, 512), ("FHD", 1920, 1080), ("4K", 3840, 2160) })
-            {
-                int ww = w, hh = h;
-                Btn(np, n, () => { wField.value = ww; hField.value = hh; }, $"새 그림 크기 {ww}×{hh} — 그다음 위에 새 이름을 적고 ‘열기’ (최대 {MAX})");
-            }
 
+            // ── 가져오기: 창으로(파일 ▸ 가져오기)
+            imDlg = Dlg("가져오기", 680, out var imCard);
             // ── 가져오기: Fight/import 폴더의 PNG · JPG · PSD
-            Sec(side, "가져오기", "import 폴더에 그림(PNG · JPG · PSD)을 넣고 ‘가져오기…’ — 창에서 넣는 방식 · 칸 · 맞추기 · 정렬을 고르고 미리 보며 가져와요");
-            var ib = El(side, "ae-wrap");
+            Sec(imCard, "가져오기", "import 폴더에 그림(PNG · JPG · PSD)을 넣고 ‘가져오기…’ — 창에서 넣는 방식 · 칸 · 맞추기 · 정렬을 고르고 미리 보며 가져와요");
+            var ib = El(imCard, "ae-wrap");
             Btn(ib, "폴더 열기", () => { Directory.CreateDirectory(ImportDir); Application.OpenURL("file:///" + ImportDir.Replace('\\', '/')); BuildImports(); }, "탐색기에서 import 폴더 열기 — 여기에 파일을 넣으세요");
             Btn(ib, "새로 고침", BuildImports, "목록 다시 읽기");
             hiddenBtn = Btn(ib, "뺀 것 보기", () => { showHidden = !showHidden; BuildImports(); }, "목록에서 뺀 파일도 보기(다시 넣기)");
 #if UNITY_EDITOR
             Btn(ib, "파일 고르기…", PickFile, "다른 곳의 파일을 골라 import 폴더로 복사(에디터에서만)");
 #endif
-            importList = El(side, "ae-col");
+            var isv = new ScrollView(ScrollViewMode.Vertical); isv.style.maxHeight = 520; imCard.Add(isv);
+            importList = El(isv, "ae-col");
             BuildImportDialog();
             BuildExportDialog();
             BuildSaveDialog();
 
-            status = Lbl(Root, "", "ae-status");
+            // 2026/11/30 : 파일 · 프레임 · 레이어 · 크기 알림은 그림 칸 오른쪽 아래 구석에 얹음(줄 하나 차지하지 않게)
+            // 2026/11/30 : 파일 · 프레임 · 레이어 · 크기 알림은 도트 편집기 바깥 테두리 쪽 맨 아래 · 오른쪽 정렬(한 줄)
+            status = Lbl(infoRow, "", "ae-status");
+            {
+                var ss = status.style;
+                ss.flexShrink = 1; ss.maxWidth = Length.Percent(70);
+                ss.marginTop = 0; ss.marginLeft = 8; ss.marginRight = 6; ss.minHeight = 0;
+                ss.paddingLeft = ss.paddingRight = 8; ss.paddingTop = 2; ss.paddingBottom = 3;
+                ss.backgroundColor = new Color(0.039f, 0.043f, 0.063f);     // 그림 칸과 같은 바탕 — 이어 붙은 꼬리표
+                ss.borderBottomLeftRadius = ss.borderBottomRightRadius = 6;
+                ss.whiteSpace = WhiteSpace.NoWrap; ss.overflow = Overflow.Hidden; ss.textOverflow = TextOverflow.Ellipsis;
+                ss.unityTextAlign = TextAnchor.MiddleRight;
+            }
             LoadKeys();
         }
 
@@ -551,6 +670,15 @@ namespace Mori.Client
         }
         static void Sec(VisualElement p, string t, string d) { Lbl(p, t, "ae-sec"); if (d != null) Lbl(p, d, "ae-note"); }
         void Say(string s) { status.text = s; }
+
+        /// <summary>2026/11/30 : 게임에 넣기 — 그림 종류에 따라 알맞은 곳으로 (저장 안 한 것도 화면 그대로)</summary>
+        void GameExport()
+        {
+            if (xf != null) CommitTransform();
+            if (dirty) Save();
+            try { Say(BossArtExport.IsSweepKey(key) ? BossArtExport.Export(BossArtExport.SweepFps) : MainClipExport.Export()); }
+            catch (Exception e) { Say("게임에 넣기 실패: " + e.Message); }
+        }
 
         // ───────── 열기 · 닫기 ─────────
         public void Show()
@@ -656,19 +784,582 @@ namespace Mori.Client
             Say($"{key} 를 자유 프리셋 목록에서 뺐어요(저장된 파일은 그대로 — 파일이 있으면 목록에 계속 보여요).");
         }
 
+        // ───────── 파일 창 (2026/11/30 UI 정리 — 클립 스튜디오처럼 파일은 창에서) ─────────
+        VisualElement fdDlg, cvDlg, imDlg, catCol;
+        TextField searchField;
+        string fileCat = PlayerPrefs.GetString("mori.kit.fileCat", "hero");
+        const string PREF_RECENT = "mori.kit.recent";
+
+        /// <summary>편집기 위에 뜨는 창(닫기 단추 · 바깥 누르면 닫힘). 처음엔 숨김</summary>
+        VisualElement Dlg(string titleText, float width, out VisualElement card)
+        {
+            var d = El(Root, "ae-dlg");
+            d.style.display = DisplayStyle.None;
+            card = El(d, "ae-dlg-card");
+            card.style.width = width;
+            var head = El(card, "ae-row");
+            var t = Lbl(head, titleText, "ae-dlg-t"); t.style.flexGrow = 1;
+            var dd = d;
+            Btn(head, "닫기", () => dd.style.display = DisplayStyle.None, "닫기 · 창 바깥을 눌러도 닫혀요");
+            d.RegisterCallback<PointerDownEvent>(e => { if (e.target == dd) dd.style.display = DisplayStyle.None; });
+            return d;
+        }
+
+        // ───────── 펼침 메뉴 ─────────
+        readonly List<(Button trigger, VisualElement panel)> menus = new List<(Button, VisualElement)>();
+        bool menuHooked;
+
+        VisualElement Menu(VisualElement bar, string label)
+        {
+            var panel = El(Root, "ae-col");
+            panel.style.position = Position.Absolute;
+            panel.style.display = DisplayStyle.None;
+            panel.style.backgroundColor = new Color(0.086f, 0.102f, 0.141f, 0.99f);
+            panel.style.borderTopWidth = panel.style.borderBottomWidth = panel.style.borderLeftWidth = panel.style.borderRightWidth = 1;
+            var bc = new Color(0.36f, 0.41f, 0.52f);
+            panel.style.borderTopColor = panel.style.borderBottomColor = panel.style.borderLeftColor = panel.style.borderRightColor = bc;
+            panel.style.borderTopLeftRadius = panel.style.borderTopRightRadius = panel.style.borderBottomLeftRadius = panel.style.borderBottomRightRadius = 6;
+            panel.style.paddingTop = panel.style.paddingBottom = panel.style.paddingLeft = panel.style.paddingRight = 4;
+            panel.style.minWidth = 220;
+            Button trigger = null;
+            trigger = Btn(bar, label + " ▾", null);
+            trigger.AddToClassList("wb-menu");
+            trigger.clicked += () =>
+            {
+                bool open = panel.resolvedStyle.display == DisplayStyle.None;
+                HideMenus();
+                if (!open) return;
+                var tb = trigger.worldBound; var rb = Root.worldBound;
+                panel.style.left = tb.xMin - rb.xMin;
+                panel.style.top = tb.yMax - rb.yMin + 2;
+                panel.style.display = DisplayStyle.Flex;
+                panel.BringToFront();
+            };
+            menus.Add((trigger, panel));
+            if (!menuHooked)
+            {
+                menuHooked = true;
+                // 메뉴 밖을 누르면 닫는다
+                Root.RegisterCallback<PointerDownEvent>(e =>
+                {
+                    var t = e.target as VisualElement;
+                    foreach (var (tr, pn) in menus) if (Inside(t, tr) || Inside(t, pn)) return;
+                    HideMenus();
+                }, TrickleDown.TrickleDown);
+            }
+            return panel;
+        }
+
+        static bool Inside(VisualElement t, VisualElement p) { for (var x = t; x != null; x = x.parent) if (x == p) return true; return false; }
+
+        void HideMenus() { foreach (var (_, pn) in menus) pn.style.display = DisplayStyle.None; }
+
+        Button MenuItem(VisualElement panel, string text, Action a, string tip)
+        {
+            var b = Btn(panel, text, () => { HideMenus(); a(); }, tip);
+            b.style.unityTextAlign = TextAnchor.MiddleLeft;
+            return b;
+        }
+
+        // ───────── 그림 칸 아래 단추 줄들을 빈틈없이(2026/11/30) ─────────
+        /// <summary>그림 칸과 타임라인 사이의 줄들(재생 · 프레임 · 레이어 · 어니언 · 레이어 속성 …)을 한 흐름으로 — 한 줄에 들어가는 만큼 붙여 놓고 넘치면 다음 줄</summary>
+        void PackControlRows(VisualElement main)
+        {
+            int from = main.IndexOf(view) + 1, to = main.IndexOf(tlBox);
+            if (from <= 0 || to <= from) return;
+            var rows = new List<VisualElement>();
+            for (int i = from; i < to; i++)
+            {
+                var e = main[i];
+                if (e.ClassListContains("ae-row") || e.ClassListContains("ae-wrap")) rows.Add(e);
+            }
+            if (rows.Count == 0) return;
+            var flow = new VisualElement();
+            flow.style.flexDirection = FlexDirection.Row;
+            flow.style.flexWrap = Wrap.Wrap;
+            flow.style.alignItems = Align.Center;
+            flow.style.flexShrink = 0;
+            main.Insert(main.IndexOf(rows[0]), flow);
+            foreach (var e in rows)
+            {
+                flow.Add(e);
+                e.style.marginRight = 10;
+                e.style.marginBottom = 2;
+                e.style.flexShrink = 0;
+                e.style.flexWrap = Wrap.Wrap;            // 줄 하나가 칸보다 넓으면 그 줄만 안에서 접힘
+                e.style.maxWidth = Length.Percent(100);
+                foreach (var c in e.Children()) c.style.flexShrink = 0;
+            }
+        }
+
+        // ───────── 컬러 창 (2026/11/30 — 클립 스튜디오처럼 따로 떠 있는 창) ─────────
+        // 자리는 이번 플레이 동안만 기억(정적 값) — 유니티 플레이를 끝내면 처음 자리로
+        static Vector2? colorPos;
+        static bool colorMin;
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetColorWindowState() { colorPos = null; colorMin = false; }
+
+        VisualElement colorWin, colorBody, colorHost;
+        VisualElement colorScroll;
+        VisualElement tlBox, infoRow;             // 타임라인 + 오른쪽 위 단추(캐릭터가 이 동작 고정)
+        float colorOff;
+        Button colorMinBtn;
+        Func<Rect> colorHome;            // 처음 자리(호스트 안 좌표). 없으면 왼쪽 아래
+        bool colorDrag;
+        Vector2 colorGrab;
+
+        void BuildColorWindow()
+        {
+            colorWin = new VisualElement { name = "color-window" };
+            var st = colorWin.style;
+            st.position = Position.Absolute;
+            st.backgroundColor = new Color(0.071f, 0.082f, 0.114f, 0.98f);
+            st.borderTopWidth = st.borderBottomWidth = st.borderLeftWidth = st.borderRightWidth = 1;
+            var bc = new Color(0.23f, 0.26f, 0.34f);
+            st.borderTopColor = st.borderBottomColor = st.borderLeftColor = st.borderRightColor = bc;
+            st.borderTopLeftRadius = st.borderTopRightRadius = st.borderBottomLeftRadius = st.borderBottomRightRadius = 6;
+            st.paddingLeft = st.paddingRight = 6; st.paddingBottom = 4;
+            st.flexDirection = FlexDirection.Column;
+            var head = new VisualElement();
+            head.style.flexDirection = FlexDirection.Row;
+            head.style.alignItems = Align.Center;
+            head.style.minHeight = 30;
+            colorWin.Add(head);
+            var grip = new Label("컬러  ·  여기를 끌어서 옮기기");
+            grip.AddToClassList("ae-k");
+            grip.style.flexGrow = 1;
+            grip.style.color = new Color(0.66f, 0.7f, 0.78f);
+            head.Add(grip);
+            Btn(head, "처음 자리", ResetColorPos, "처음 자리로 되돌리기");
+            colorMinBtn = Btn(head, "접기", () => SetColorMin(!colorMin), "접기 · 펴기");
+            // 몸통은 스크롤 칸 — 화면이 낮아 창이 다 안 들어가면 창 높이를 화면에 맞추고 안에서 굴림(아래가 잘려 안 보이던 것 고침)
+            //(ScrollView 대신 휠로만 굴림 — 펜으로 서클을 끌 때 칸이 같이 끌려가지 않게)
+            colorScroll = new VisualElement();
+            colorScroll.style.flexShrink = 1;
+            colorScroll.style.flexGrow = 0;
+            colorScroll.style.minHeight = 0;
+            colorScroll.style.overflow = Overflow.Hidden;
+            colorWin.Add(colorScroll);
+            colorBody = new VisualElement();
+            colorBody.style.flexDirection = FlexDirection.Column;
+            colorBody.style.flexShrink = 0;
+            colorScroll.Add(colorBody);
+            colorScroll.RegisterCallback<WheelEvent>(e =>
+            {
+                float max = Mathf.Max(0f, colorBody.layout.height - colorScroll.layout.height);
+                if (max <= 0f) return;
+                colorOff = Mathf.Clamp(colorOff + e.delta.y * 24f, 0f, max);
+                colorBody.style.top = -colorOff;
+                e.StopPropagation();
+            });
+            colorScroll.RegisterCallback<GeometryChangedEvent>(_ =>
+            {
+                float max = Mathf.Max(0f, colorBody.layout.height - colorScroll.layout.height);
+                if (colorOff > max) { colorOff = max; colorBody.style.top = -colorOff; }
+            });
+            // 끌어서 옮기기(머리 줄)
+            head.RegisterCallback<PointerDownEvent>(e =>
+            {
+                if (e.button != 0 || e.target is Button) return;
+                colorDrag = true;
+                colorGrab = (Vector2)e.position - new Vector2(colorWin.layout.x, colorWin.layout.y) - colorHost.worldBound.position;
+                head.CapturePointer(e.pointerId);
+                e.StopPropagation();
+            });
+            head.RegisterCallback<PointerMoveEvent>(e =>
+            {
+                if (!colorDrag) return;
+                PlaceColor((Vector2)e.position - colorHost.worldBound.position - colorGrab);
+                colorPos = new Vector2(colorWin.style.left.value.value, colorWin.style.top.value.value);   // 끄는 동안 바로 기억(안 그러면 처음 자리로 끌려감)
+                e.StopPropagation();
+            });
+            head.RegisterCallback<PointerUpEvent>(e =>
+            {
+                if (!colorDrag) return;
+                colorDrag = false;
+                head.ReleasePointer(e.pointerId);
+                if (colorPos == null) colorPos = new Vector2(colorWin.style.left.value.value, colorWin.style.top.value.value);
+                e.StopPropagation();
+            });
+            colorWin.RegisterCallback<GeometryChangedEvent>(_ => { if (colorPos == null) GoColorHome(); else PlaceColor(colorPos.Value); });
+            colorHost = Root;
+            Root.Add(colorWin);
+            SetColorMin(colorMin);
+        }
+
+        /// <summary>컬러 창을 다른 칸(작업실 전체) 위로 옮겨 띄운다. home = 처음 자리(그 칸 안 좌표 · 폭)</summary>
+        public void FloatColorsIn(VisualElement host, Func<Rect> home)
+        {
+            if (colorWin == null || host == null) return;
+            colorHost = host;
+            colorHome = home;
+            host.Add(colorWin);
+            colorWin.BringToFront();
+            host.RegisterCallback<GeometryChangedEvent>(_ => { if (colorPos == null) GoColorHome(); else PlaceColor(colorPos.Value); });
+            if (colorPos != null) PlaceColor(colorPos.Value); else GoColorHome();
+        }
+
+        void SetColorMin(bool min)
+        {
+            colorMin = min;
+            colorScroll.style.display = min ? DisplayStyle.None : DisplayStyle.Flex;
+            colorMinBtn.text = min ? "펴기" : "접기";
+            colorMinBtn.tooltip = min ? "펴기" : "접기";
+            if (colorPos == null) GoColorHome(); else PlaceColor(colorPos.Value);
+        }
+
+        void ResetColorPos()
+        {
+            colorPos = null;
+            GoColorHome();
+        }
+
+        //처음 자리: 받은 칸(작업실 오른쪽 아래)의 폭에 맞추고 아래쪽에 붙인다. 없으면 왼쪽 아래
+        void GoColorHome()
+        {
+            if (colorWin == null || colorHost == null) return;
+            float hostW = colorHost.layout.width, hostH = colorHost.layout.height;
+            if (float.IsNaN(hostW) || hostW < 10f) return;
+            FitColorHeight(hostH);
+            float winH = colorWin.layout.height;
+            if (float.IsNaN(winH)) winH = 0f;
+            // 늘 화면 아래쪽에 붙임 — 창 아래가 화면 밖으로 나가지 않게
+            if (colorHome != null)
+            {
+                var home = colorHome();
+                if (home.width > 10f && !Mathf.Approximately(colorWin.style.width.value.value, home.width)) colorWin.style.width = home.width;
+                SetColorXY(home.x, Mathf.Max(0f, hostH - winH - 2f));
+            }
+            else
+            {
+                if (colorWin.style.width.keyword != StyleKeyword.Undefined || colorWin.style.width.value.value < 10f) colorWin.style.width = 560;
+                SetColorXY(4f, Mathf.Max(0f, hostH - winH - 4f));
+            }
+        }
+
+        void PlaceColor(Vector2 p)
+        {
+            if (colorHost == null) return;
+            float hostW = colorHost.layout.width, hostH = colorHost.layout.height;
+            if (float.IsNaN(hostW)) return;
+            FitColorHeight(hostH);
+            float w = colorWin.layout.width, h = colorWin.layout.height;
+            if (float.IsNaN(w)) w = 0f;
+            if (float.IsNaN(h)) h = 0f;
+            //창 전체가 화면 안에(아래가 잘리지 않게)
+            SetColorXY(Mathf.Clamp(p.x, 0f, Mathf.Max(0f, hostW - w)), Mathf.Clamp(p.y, 0f, Mathf.Max(0f, hostH - h)));
+        }
+
+        //화면보다 높으면 창 높이를 화면에 맞춤(몸통은 안에서 굴림)
+        void FitColorHeight(float hostH)
+        {
+            if (float.IsNaN(hostH) || hostH < 60f) return;
+            float mh = hostH - 4f;
+            if (colorWin.style.maxHeight.keyword != StyleKeyword.Undefined || Mathf.Abs(colorWin.style.maxHeight.value.value - mh) > 0.5f) colorWin.style.maxHeight = mh;
+        }
+
+        void SetColorXY(float x, float y)
+        {
+            if (Mathf.Abs(colorWin.style.left.value.value - x) > 0.5f || colorWin.style.left.keyword != StyleKeyword.Undefined) colorWin.style.left = x;
+            if (Mathf.Abs(colorWin.style.top.value.value - y) > 0.5f || colorWin.style.top.keyword != StyleKeyword.Undefined) colorWin.style.top = y;
+        }
+
+        static void ShowDlg(VisualElement d)
+        {
+            if (d == null) return;
+            d.style.display = DisplayStyle.Flex;
+            d.BringToFront();
+        }
+
+        void OpenFiles()
+        {
+            ShowDlg(fdDlg);
+            BuildFiles();
+        }
+
+        static List<string> Recent() => PlayerPrefs.GetString(PREF_RECENT, "").Split('|').Where(x => x.Length > 0).ToList();
+
+        static void PushRecent(string k)
+        {
+            if (string.IsNullOrEmpty(k)) return;
+            var list = Recent();
+            list.Remove(k);
+            list.Insert(0, k);
+            if (list.Count > 12) list.RemoveRange(12, list.Count - 12);
+            PlayerPrefs.SetString(PREF_RECENT, string.Join("|", list));
+        }
+
+        static string CatOf(string k)
+        {
+            if (k.StartsWith("boss-")) return "boss";
+            if (k.StartsWith("hero-")) return "hero";
+            if (k.StartsWith("foe-")) return "foe";
+            if (k.StartsWith("ally-")) return "ally";
+            return "etc";
+        }
+
+        static readonly string[] GROUPS = { "기본 · 준비", "이동", "공중 · 착지", "공격", "카운터", "궁극기", "피격 · 쓰러짐", "기타" };
+
+        static string GroupOf(string k)
+        {
+            int dash = k.IndexOf('-');
+            string n = dash >= 0 ? k.Substring(dash + 1) : k;
+            if (n.Contains("counter")) return "카운터";
+            if (n.Contains("attack") || n.Contains("shoot") || n.Contains("windup") || n.Contains("charge") || n == "stance") return "공격";
+            if (n.Contains("ult") || n.Contains("cutin")) return "궁극기";
+            if (n.Contains("jump") || n.Contains("fall") || n.Contains("air") || n.Contains("land") || n.Contains("fly")) return "공중 · 착지";
+            if (n.Contains("run") || n.Contains("walk") || n.Contains("dash") || n == "start" || n == "stop" || n == "turn") return "이동";
+            if (n.Contains("idle") || n.Contains("ready")) return "기본 · 준비";
+            if (n.Contains("hurt") || n.Contains("down") || n.Contains("ko") || n.Contains("stun")) return "피격 · 쓰러짐";
+            return "기타";
+        }
+
+        // ───────── 파일 열기 창 (2026/11/30 — 시안 FileOpen) ─────────
+        VisualElement fdCard, fdPop;
+        Button newCatBtn, newSizeBtn;
+        TextField newName;
+        Label newX;
+        string newPfx = "hero-";
+        int newW = 64, newH = 64;
+        bool newCustomSize;
+        bool fileCards = PlayerPrefs.GetInt("mori.kit.fileCards", 1) == 1;     // 미리 그림 카드 · 이름만
+        static readonly (string name, string pfx)[] NEW_CATS = { ("플레이어", "hero-"), ("결투자", "foe-"), ("보스 연출", "boss-"), ("이펙트 그림", ""), ("동료", "ally-") };
+        static readonly (string name, int w, int h)[] NEW_SIZES = { ("64 × 64", 64, 64), ("128 × 128", 128, 128), ("256 × 256", 256, 256), ("512 × 512", 512, 512), ("1920 × 1080 (FHD)", 1920, 1080), ("3840 × 2160 (4K)", 3840, 2160) };
+        // 미리 그림: 마우스를 올린 카드 · 지금 연 그림은 움직임
+        readonly List<(UnityEngine.UIElements.Image img, string key, VisualElement tile)> thumbs = new List<(UnityEngine.UIElements.Image, string, VisualElement)>();
+        VisualElement hoverTile;
+        int fdBuiltVer = -1;
+
+        void FdNewUi()
+        {
+            if (newCatBtn == null) return;
+            newCatBtn.text = NEW_CATS.FirstOrDefault(c => c.pfx == newPfx).name + "  ▾";
+            if (!newCustomSize) { wField.SetValueWithoutNotify(newW); hField.SetValueWithoutNotify(newH); }
+            newSizeBtn.text = (newCustomSize ? "직접 적기" : $"{newW} × {newH}") + "  ▾";
+            var d = newCustomSize ? DisplayStyle.Flex : DisplayStyle.None;
+            wField.style.display = d; newX.style.display = d; hField.style.display = d;
+        }
+
+        void FdPopOpen(Button anchor, List<(string label, bool on, Action act)> items)
+        {
+            bool same = fdPop != null && fdPop.userData == anchor;
+            FdPopClose();
+            if (same) return;                                  // 같은 단추를 다시 누르면 닫기만
+            var p = new VisualElement { userData = anchor };
+            p.AddToClassList("fd-pop");
+            foreach (var (label, on, act) in items)
+            {
+                var a = act;
+                var b = Btn(p, label, () => { FdPopClose(); a(); }, null, on ? "ae-btn--on" : null);
+            }
+            fdCard.Add(p);
+            var ab = anchor.worldBound; var cb = fdCard.worldBound;
+            p.style.left = ab.x - cb.x - 2;
+            p.style.bottom = cb.yMax - ab.y + 4;               // 단추 위로 펼침(새 동작 줄은 창 맨 아래)
+            fdPop = p;
+        }
+
+        void FdPopClose()
+        {
+            fdPop?.RemoveFromHierarchy();
+            fdPop = null;
+        }
+
+        void FdCreate()
+        {
+            string n = CleanCustom(newName?.value);
+            if (n.Length == 0) { Say("새 동작 이름을 적어 주세요(예: slash)."); newName?.Focus(); return; }
+            string k = n.StartsWith("hero-") || n.StartsWith("foe-") || n.StartsWith("boss-") || n.StartsWith("ally-") ? n : newPfx + n;
+            if (newCustomSize) { newW = Mathf.Clamp(wField.value, 4, MAX); newH = Mathf.Clamp(hField.value, 4, MAX); }
+            wField.SetValueWithoutNotify(newW); hField.SetValueWithoutNotify(newH);
+            bool known = STATES.Contains(k) || BossArtExport.SweepKeys.Contains(k) || FlowTable.Rows.Any(r => r.Anim == k) || ArtLib.Files().Any(f => f.key == k);
+            var list = LoadCustom();
+            if (!known && !list.Contains(k)) { list.Add(k); SaveCustom(list); }
+            FdPopClose();
+            fdDlg.style.display = DisplayStyle.None;
+            OpenKey(k);
+            Say(known ? $"{k} 열림" : $"새 동작 {k} — ‘내 동작’ 에 추가했어요. 그린 뒤 저장(Ctrl+S)하면 파일이 생겨요.");
+        }
+
         void BuildFiles()
         {
+            if (fileList == null) return;
+            FdPopClose();
             fileList.Clear();
+            catCol?.Clear();
+            thumbs.Clear();
+            hoverTile = null;
+            fdBuiltVer = ArtLib.Version;
             var files = ArtLib.Files();
+            var has = new HashSet<string>(files.Select(f => f.key));
             var custom = LoadCustom();
-            foreach (var k in STATES.Concat(custom).Concat(FlowTable.Rows.Select(r => r.Anim)).Concat(files.Select(f => f.key)).Distinct())
+            var all = STATES.Concat(BossArtExport.SweepKeys).Concat(custom).Concat(FlowTable.Rows.Select(r => r.Anim)).Concat(files.Select(f => f.key))
+                .Where(k => !string.IsNullOrEmpty(k)).Distinct().ToList();
+            var recent = Recent().Where(k => all.Contains(k)).ToList();
+            var cats = new (string id, string name, List<string> keys)[]
+            {
+                ("recent", "최근", recent),
+                ("hero", "플레이어", all.Where(k => CatOf(k) == "hero").ToList()),
+                ("foe", "결투자", all.Where(k => CatOf(k) == "foe").ToList()),
+                ("boss", "보스 연출", all.Where(k => CatOf(k) == "boss").ToList()),
+                ("etc", "이펙트 그림", all.Where(k => CatOf(k) == "etc").ToList()),
+                ("custom", "내 동작", custom),
+                ("ally", "동료 (MFS 없음)", all.Where(k => CatOf(k) == "ally").ToList()),
+            };
+            string q = (searchField?.value ?? "").Trim().ToLowerInvariant();
+            // ── 왼쪽: 분류
+            if (catCol != null)
+            {
+                Lbl(catCol, "분류", "fd-side-t");
+                foreach (var (id, name, keys) in cats)
+                {
+                    string cid = id;
+                    if (id == "ally") El(catCol, "fd-sep");
+                    var b = new Button(() => { fileCat = cid; PlayerPrefs.SetString("mori.kit.fileCat", cid); if (searchField != null) searchField.SetValueWithoutNotify(""); BuildFiles(); });
+                    b.AddToClassList("fd-cat");
+                    Lbl(b, name, "fd-cat-n");
+                    Lbl(b, keys.Count.ToString(), "fd-cat-c");
+                    b.EnableInClassList("fd-cat--on", q.Length == 0 && id == fileCat);
+                    b.EnableInClassList("fd-cat--dim", id == "ally");
+                    catCol.Add(b);
+                }
+                El(catCol, "fd-gap");
+                Lbl(catCol, "● 초록 = 파일 있음\n○ 회색 = 아직 안 그림", "fd-legend");
+            }
+            // 새 동작 줄의 분류를 지금 분류에 맞춤(처음 열 때 · 분류를 바꿀 때)
+            var pick = NEW_CATS.FirstOrDefault(c => c.pfx == (fileCat == "hero" ? "hero-" : fileCat == "foe" ? "foe-" : fileCat == "boss" ? "boss-" : fileCat == "ally" ? "ally-" : fileCat == "etc" ? "" : newPfx));
+            if (pick.name != null) newPfx = pick.pfx;
+            FdNewUi();
+
+            // ── 오른쪽
+            if (q.Length > 0)
+            {
+                var found = all.Where(k => k.Contains(q)).ToList();
+                FdSection($"찾기: {q}", found.Count == 0 ? "맞는 이름이 없어요 — 아래 ‘새 동작’ 으로 만들 수 있어요" : $"{found.Count}개", false);
+                FdItems(found, has, custom, false);
+                return;
+            }
+            var cur = cats.FirstOrDefault(c => c.id == fileCat);
+            if (cur.keys == null) cur = cats[1];
+            bool grouped = cur.id == "hero" || cur.id == "foe" || cur.id == "ally";
+            string desc = grouped ? "동작별로 묶음 — 기본 · 이동 · 공격 · 카운터 · 공중 · 준비"
+                : cur.id == "boss" ? "게임에 넣으면 고화질 그림 폴더로 들어가요"
+                : cur.id == "recent" ? "최근에 연 순서"
+                : cur.id == "custom" ? "직접 추가한 동작 — 아래 ‘새 동작’ 으로 추가"
+                : cur.id == "etc" ? "이펙트 · 기타 그림" : "";
+            FdSection(cur.name, desc, true, cur.id == "custom");
+            if (cur.keys.Count == 0) { Lbl(fileList, "아직 없어요.", "fd-sec-d"); return; }
+            if (grouped)
+            {
+                foreach (var g in GROUPS)
+                {
+                    var keys = cur.keys.Where(k => GroupOf(k) == g).ToList();
+                    if (keys.Count == 0) continue;
+                    if (fileCards) Lbl(fileList, g, "fd-grp");
+                    FdItems(keys, has, custom, true, fileCards ? null : g);
+                }
+            }
+            else FdItems(cur.keys, has, custom, false);
+        }
+
+        void FdSection(string title, string desc, bool viewToggle, bool customTools = false)
+        {
+            var row = El(fileList, "fd-sec");
+            Lbl(row, title, "fd-sec-t");
+            Lbl(row, desc ?? "", "fd-sec-d");
+            if (customTools) Btn(row, "목록에서 빼기", RemoveCustom, "지금 연 내 동작을 목록에서 뺌(그린 파일은 그대로)");
+            if (!viewToggle) return;
+            Btn(row, "미리 그림", () => { fileCards = true; PlayerPrefs.SetInt("mori.kit.fileCards", 1); BuildFiles(); }, "카드로 크게 — 마우스를 올리면 움직여요", fileCards ? "ae-btn--on" : null);
+            Btn(row, "이름만", () => { fileCards = false; PlayerPrefs.SetInt("mori.kit.fileCards", 0); BuildFiles(); }, "이름 단추로 작게(많을 때)", fileCards ? null : "ae-btn--on");
+        }
+
+        string FdTip(string k, List<string> custom)
+        {
+            if (BossArtExport.IsSweepKey(k)) return BossArtExport.SweepTip(k);
+            if (!STATES.Contains(k)) return custom.Contains(k) ? $"{k} · 내 동작" : FlowTable.Rows.Any(r => r.Anim == k) ? $"{k} · 연결 표의 그림" : $"{k} · 목록에 없는 이름의 파일";
+            return FlowTip(k) ?? k;
+        }
+
+        void FdItems(List<string> keys, HashSet<string> has, List<string> custom, bool shortNames, string chipLabel = null)
+        {
+            if (!fileCards)
+            {
+                var row = El(fileList, "fd-chips");
+                if (chipLabel != null) Lbl(row, chipLabel, "fd-chips-l");
+                foreach (var k in keys)
+                {
+                    var kk = k;
+                    int dash = k.IndexOf('-');
+                    bool hh = has.Contains(k);
+                    var b = Btn(row, (hh ? "● " : "○ ") + (shortNames && dash >= 0 ? k.Substring(dash + 1) : k), () => FdOpen(kk), FdTip(k, custom), "fd-chip");
+                    b.EnableInClassList("fd-chip--has", hh);
+                    b.EnableInClassList("fd-chip--on", k == key);
+                }
+                return;
+            }
+            var grid = El(fileList, "fd-grid");
+            foreach (var k in keys)
             {
                 var kk = k;
-                var b = Btn(fileList, k, () => OpenKey(kk));
-                if (!STATES.Contains(k)) b.tooltip = custom.Contains(k) ? "자유 프리셋" : FlowTable.Rows.Any(r => r.Anim == k) ? "연결 표의 그림(F2 › 화면 › 캐릭터 흐름)" : "목록에 없는 이름의 파일";
-                else if (FlowTip(k) != null) b.tooltip = FlowTip(k);
-                b.EnableInClassList("ae-btn--has", files.Any(f => f.key == k));
-                b.EnableInClassList("ae-btn--on", k == key);
+                bool hh = has.Contains(k);
+                var tile = new VisualElement { tooltip = FdTip(k, custom) };
+                tile.AddToClassList("fd-tile");
+                tile.EnableInClassList("fd-tile--on", k == key);
+                grid.Add(tile);
+                var th = El(tile, "fd-thumb");
+                var an = hh || k == key ? ArtLib.Get(k) : null;
+                if (an != null && an.Frames != null && an.Frames.Length > 0 && an.Frames[0] != null)
+                {
+                    var img = new UnityEngine.UIElements.Image { image = an.Frames[0], scaleMode = ScaleMode.ScaleToFit, pickingMode = PickingMode.Ignore };
+                    img.AddToClassList("fd-thumb-img");
+                    th.Add(img);
+                    thumbs.Add((img, k, tile));
+                }
+                else
+                {
+                    th.AddToClassList(hh ? "fd-thumb" : "fd-thumb--none");
+                    Lbl(th, hh ? "미리 그림 없음" : "아직 안 그림\n누르면 새로", "fd-thumb-t");
+                }
+                var info = El(tile, "fd-tile-i");
+                var nl = Lbl(info, (hh ? "● " : "○ ") + k, "fd-tile-n");
+                nl.EnableInClassList("fd-tile-n--has", hh);
+                Lbl(info, FdSub(k, an, hh), "fd-tile-s");
+                tile.RegisterCallback<PointerEnterEvent>(_ => hoverTile = tile);
+                tile.RegisterCallback<PointerLeaveEvent>(_ => { if (hoverTile == tile) hoverTile = null; });
+                tile.RegisterCallback<ClickEvent>(_ => FdOpen(kk));
+            }
+        }
+
+        static string FdSub(string k, ArtLib.Anim an, bool has)
+        {
+            string kind = BossArtExport.IsSweepKey(k) ? (k == BossArtExport.SweepKeys[0] ? "근경 · " : "원경 · ") : "";
+            if (an == null) return kind + (has ? "파일 있음" : "아직 안 그림");
+            int n = an.Frames.Length;
+            string len = n > 1 && an.TotalMs > 0 ? $" · {an.TotalMs / 1000f:0.0#}초" : "";
+            return $"{kind}{an.W}×{an.H} · {n}컷{len}";
+        }
+
+        void FdOpen(string k)
+        {
+            FdPopClose();
+            fdDlg.style.display = DisplayStyle.None;
+            OpenKey(k);
+        }
+
+        // 미리 그림 움직이기: 마우스를 올린 카드 · 지금 연 그림(나머지는 첫 컷)
+        void TickThumbs()
+        {
+            if (fdDlg == null || fdDlg.resolvedStyle.display == DisplayStyle.None) return;
+            // 뒤에서 그림을 더 읽었으면 카드를 다시 만듦(창을 연 채로 읽기가 끝나도 그림이 나오게)
+            if (fdBuiltVer != ArtLib.Version) { BuildFiles(); return; }
+            if (thumbs.Count == 0) return;
+            float ms = Time.realtimeSinceStartup * 1000f;
+            foreach (var (img, k, tile) in thumbs)
+            {
+                var an = ArtLib.Get(k);
+                if (an == null || an.Frames == null || an.Frames.Length == 0) continue;
+                var tex = tile == hoverTile || k == key ? an.At(ms) : an.Frames[0];
+                if (tex != null && img.image != tex) img.image = tex;
             }
         }
 
@@ -686,9 +1377,12 @@ namespace Mori.Client
             xf = null; moving = false;
             ArtLib.ClearLive(key);
             key = k; keyField.value = k;
+            PushRecent(k);
             readOnly = false; play = false;
             undo.Clear(); redo.Clear();
             rows = new List<Row>(); frames = new List<Frame>();
+            // 2026/11/30 : 압축 패턴 그림을 처음 열면 지금 게임 그림을 ¼ 크기로 첫 컷에 넣어 시작 파일을 만든다
+            if (BossArtExport.IsSweepKey(k) && !ArtLib.Files().Any(x => x.key == k)) Say(BossArtExport.EnsureStarter(k));
             // 같은 동작 파일이 여러 개면(예전 위치에서 옮겨 온 것 등) 가장 최근에 저장된 것
             var f = ArtLib.Files().Where(x => x.key == k).OrderByDescending(x => { try { return File.GetLastWriteTimeUtc(x.path); } catch { return DateTime.MinValue; } }).FirstOrDefault();
             if (f.path != null)
@@ -937,6 +1631,7 @@ namespace Mori.Client
                     catch (Exception de) { Debug.LogWarning("[Mori 킷] 겹친 파일 정리 실패: " + de.Message); }
                 }
                 dirty = false;
+                savedAt = DateTime.Now.ToString("HH:mm");
                 Say($"{(auto ? "자동 저장" : "저장")} — {name} ({DateTime.Now:HH:mm:ss})" + (dup > 0 ? $" · 같은 동작의 옛 파일 {dup}개는 백업으로 옮겼어요" : ""));
                 if (!auto || dup > 0 || lastSaveFailed) BuildFiles();
                 lastSaveFailed = false;
@@ -2727,7 +3422,7 @@ namespace Mori.Client
                 vb.AddToClassList("ae-tl-mini"); vb.EnableInClassList("ae-btn--on", row.Visible); nm.Add(vb);
                 var lk = new Button(() => RowPropOne(rr, x => x.Locked = !x.Locked)) { text = row.Locked ? "잠" : "–", tooltip = "잠금(이 레이어만)" };
                 lk.AddToClassList("ae-tl-mini"); lk.EnableInClassList("ae-btn--on", row.Locked); nm.Add(lk);
-                var nb = new Button { text = row.Name + (row.Clip ? " ↳" : ""), tooltip = "누르면 고름 · Ctrl+누르기 = 더 고르기 · Shift+누르기 = 범위 · 두 번 누르면 이름 바꾸기" };
+                var nb = new Button { text = row.Name + (row.Clip ? " ↳" : "") + (row.Opacity < 0.995 ? $"  {row.Opacity * 100:0}%" : ""), tooltip = "누르면 고름 · Ctrl+누르기 = 더 고르기 · Shift+누르기 = 범위 · 두 번 누르면 이름 바꾸기" };
                 nb.RegisterCallback<ClickEvent>(e => { if (e.clickCount <= 1) RowClick(rr, e.ctrlKey || e.commandKey, e.shiftKey); });
                 nb.AddToClassList("ae-tl-label"); nm.Add(nb);
                 nb.RegisterCallback<PointerDownEvent>(e => { if (e.button == 0 && e.clickCount >= 2) { e.StopImmediatePropagation(); StartRename(nm, nb, rr); } }, TrickleDown.TrickleDown);
@@ -2759,9 +3454,23 @@ namespace Mori.Client
         }
 
         // ───────── 갱신 ─────────
+        Button fileChip;
+        Label saveState;
+        string savedAt;
+
         void RefreshTitle()
         {
-            title.text = key == null ? "도트 편집기" : $"도트 편집기 · {key}{(dirty ? " •" : "")}{(readOnly ? " (보기만)" : "")}";
+            title.text = workshopMode ? "작업실" : "도트 편집기";
+            if (fileChip != null)
+            {
+                string cat = key == null ? "" : BossArtExport.IsSweepKey(key) ? "압축 패턴" : CatOf(key) switch { "hero" => "플레이어", "foe" => "결투자", "boss" => "보스 연출", "ally" => "동료", _ => "기타" };
+                fileChip.text = key == null ? "그림 열기 ▾" : $"{cat} ›  {key}   {W}×{H} · {fps}fps · {(centerPivot ? "가운데" : "발밑")}{(readOnly ? " · 보기만" : "")}  ▾";
+            }
+            if (saveState != null)
+            {
+                saveState.text = dirty ? "● 바뀜 · 곧 자동 저장" : savedAt != null ? $"● 자동 저장됨 {savedAt}" : "● 저장됨";
+                saveState.style.color = dirty ? new Color(0.99f, 0.84f, 0.21f) : new Color(0.44f, 0.82f, 0.55f);
+            }
         }
 
         void RefreshTime()

@@ -97,6 +97,8 @@ namespace Mori.Client
             LayoutGuard.Watch(root);
             AudioGuard.Hook(root);              // Unity 오디오 엔진 버그(로그 폭주 → 튕김) 감시 · 저장 · 오디오 다시 시작
             Workshop.Show();
+            // 2026/11/30 : 플레이를 시작하면 킷은 늘 숨긴 채로 시작 — F10 을 눌러야 작업실이 나온다
+            SetVisible(false);
         }
 
         void Back()
@@ -156,6 +158,7 @@ namespace Mori.Client
             {
                 root.focusController?.focusedElement?.Blur();
                 RestoreInput(); RestoreCursor();
+                Workshop?.ReleaseGameView();           // 2026/11/30 : 메인 카메라를 게임 화면으로 돌려줌
             }
         }
 
@@ -210,13 +213,14 @@ namespace Mori.Client
         {
             TexGrave.Tick();                                                // 다 쓴 텍스처는 몇 프레임 뒤에 지움
             AudioGuard.Tick(() => Workshop?.SaveAll());                     // 숨겨 둔 동안에도 감시
-            if (F10Pressed()) SetVisible(!Visible);                         // F10 = 킷 숨기기 / 보이기
+            bool overlayTyping = Workshop != null && Workshop.ExternalTyping;          // 작업 오버레이 칸에 글 쓰는 중이면 킷 키는 쉼
+            if (!overlayTyping && F10Pressed()) SetVisible(!Visible);       // F10 = 킷 숨기기 / 보이기
             if (!Visible) return;
             BlockInput();
 #if ENABLE_INPUT_SYSTEM && MORI_INPUTSYS
-            if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame) Back();
+            if (!overlayTyping && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame) Back();
 #elif ENABLE_LEGACY_INPUT_MANAGER
-            if (Input.GetKeyDown(KeyCode.Escape)) Back();
+            if (!overlayTyping && Input.GetKeyDown(KeyCode.Escape)) Back();
 #endif
             if (Workshop != null && !Workshop.IsOpen) Workshop.Show();     // ‘나가기’ 를 눌러도 다시 작업실로
             Workshop?.OnUpdate(Time.unscaledDeltaTime);
@@ -227,6 +231,8 @@ namespace Mori.Client
         void OnDestroy()
         {
             Workshop?.SaveAll();                // 플레이를 멈추거나 킷을 닫을 때 편집 중인 그림 저장
+            Workshop?.ReleaseGameView();
+            RealFx.Uninstall();                 // 2026/11/30 : 실제 게임 연출 재생기와의 연결을 푼다
             TexGrave.Flush();
             AudioGuard.Unhook();
             RestoreInput();

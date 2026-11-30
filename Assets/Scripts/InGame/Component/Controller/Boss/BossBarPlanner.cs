@@ -23,6 +23,8 @@ namespace InGame.Component.Controller.Boss
         private int _phase = -1;
         private readonly int[] _mapIndex = new int[8];
         private long _lastGrand;
+        //2026/11/30 : 페이즈 첫 패턴(BossPhaseOpeningPatterns) 중 몇 번째까지 냈는지
+        private int _opening;
         //방금 고른 패턴과 그 패턴이 마디의 끝인지 · 맵 패턴인지
         private BossPattern _picked;
         private bool _pickedBarEnd, _pickedMap;
@@ -43,8 +45,12 @@ namespace InGame.Component.Controller.Boss
             {
                 _phase = phase;
                 _slot = 0;
+                _opening = 0;
             }
             var context = controller.CreatePatternContext();
+
+            //2026/11/30 : 페이즈에 들어가면 정해진 첫 패턴을 무조건 차례대로 낸다 (상황 · 거리와 상관없이). 다 내면 마디를 처음부터 센다
+            if (TryPickOpening(controller, phase, out pattern)) return true;
 
             //후속 공격 (명세서 P1-05): 정한 패턴이 끝난 뒤 BossFollowUpChance 확률로 회전 베기 후 카운터 어택이 이어진다. 마디 자리는 넘기지 않는다
             if (_picked is BossCommandPattern previous && BossFollowUpSources.Contains(previous.Id) && Random.value < BossFollowUpChance
@@ -89,6 +95,25 @@ namespace InGame.Component.Controller.Boss
         #endregion
 
         #region Private
+        private bool TryPickOpening(ControllerBossAI controller, int phase, out BossPattern pattern)
+        {
+            pattern = null;
+            if (phase >= BossPhaseOpeningPatterns.Length) return false;
+            var ids = BossPhaseOpeningPatterns[phase];
+            while (_opening < ids.Length)
+            {
+                long id = ids[_opening++];
+                if (!controller.TryGetPattern(id, out var opening)) continue;
+                //마지막 첫 패턴 뒤에 마디 끝처럼 짧게 쉰다
+                Remember(opening, _opening >= ids.Length, false);
+                _lastGrand = id;
+                pattern = opening;
+                Debug.Log($"[결투자 마디] {phase + 1}페이즈 첫 패턴 · {opening.Name}");
+                return true;
+            }
+            return false;
+        }
+
         private void Remember(BossPattern pattern, bool barEnd, bool map)
         {
             _picked = pattern;

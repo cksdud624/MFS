@@ -66,6 +66,8 @@ namespace InGame.Battle
             if (!active || _hit) return;
 
             var center = new Vector2((_x0 + _x1) * 0.5f, _bottom + _thickness * 0.5f);
+            //작업 도구 판정 보기 (2026/11/30): 에디터 · 개발용 빌드에서 켜져 있을 때만 기록한다
+            HitShapeLog.Box(center, new Vector2(_x1 - _x0, _thickness), 0f, "가로 레이저");
             int count = Physics2D.OverlapBoxNonAlloc(center, new Vector2(_x1 - _x0, _thickness), 0f, _overlaps);
             for (int i = 0; i < count; i++)
             {

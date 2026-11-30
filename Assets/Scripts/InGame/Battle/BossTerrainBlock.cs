@@ -67,6 +67,19 @@ namespace InGame.Battle
         }
 
         /// <summary>
+        /// 유지 끝 시각을 뒤로 늘린다 (2026/11/30, 압축 패턴의 고화질 그림이 길게 지나가 사이클이 밀릴 때 좁힌 맵이 먼저 풀리지 않게).
+        /// 이미 내려가는 중이거나 더 짧게 줄이는 값이면 아무것도 하지 않는다. 늘렸으면 true
+        /// </summary>
+        public bool ExtendHold(float holdEnd)
+        {
+            if (Time.time > _holdEnd || holdEnd <= _holdEnd) return false;
+            float lowerTime = _lowerEnd - _holdEnd;
+            _holdEnd = holdEnd;
+            _lowerEnd = holdEnd + lowerTime;
+            return true;
+        }
+
+        /// <summary>
         /// 그 x에서 지금 밟을 바닥 높이: 원래 바닥(baseFloorY)과 그 위로 솟아 있는 바닥 덩어리(좁히기 · 대지 올리기)의 윗면 중 높은 쪽.
         /// 맵이 바뀐 동안 다른 패턴(피아노 · 기둥 · 쓸기 등)이 바뀐 크기에 맞춰 나오게 한다
         /// </summary>

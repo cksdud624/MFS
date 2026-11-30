@@ -27,6 +27,19 @@ namespace Common.Test
         public static event Action OnToggleStaggerImmune;
         //공격력 증가 걸기. 캐릭터가 구독하고 플레이어만 반응한다. 누를 때마다 겹친다
         public static event Action OnAddAttackBuff;
+        //보스 패턴 바로 실행 (2026/11/30). ` (숫자 1 왼쪽 키)를 누른 채 숫자 1~9 · 0 = 그 보스 패턴의 1~10번째(표 번호순, 페이즈와 상관없이 늘 같은 번호). 보스(ControllerBossAI)가 구독한다.
+        //처음엔 왼쪽 Alt였는데 Alt가 게임의 점프 키라 같이 점프가 나가서 `로 바꿨다 (Ctrl은 에디터 단축키 Ctrl+숫자 · Ctrl+N과 겹친다)
+        //표에서 패턴을 읽으므로 다른 보스도 따로 만들 것 없이 그대로 쓴다
+        public static event Action<int> OnForceBossPattern;
+        //보스 패턴 번호표를 콘솔에 찍기 (` + L)
+        public static event Action OnListBossPatterns;
+        //보스 다음 페이즈로 넘기기 (` + N). 체력바 하나를 비워 평소처럼 페이즈 전환이 일어난다
+        public static event Action OnSkipBossPhase;
+        //압축 패턴 그림 조절 창 열기 / 닫기 (` + C). 작업 오버레이(킷)가 구독한다 (메인은 누가 구독하는지 모른다)
+        public static event Action OnToggleCompressPanel;
+
+        //테스트 키를 잠시 멈춘다 (2026/11/30). 다른 도구가 키보드로 글을 입력받는 동안(작업 오버레이의 입력 칸 등) 켠다. 켠 쪽이 끝나면 끈다
+        public static bool Suspended { get; set; }
 
         //빠르게 켰을 때의 이동 속도 배율
         public const float FastMoveMultiplier = 10f;
@@ -45,6 +58,12 @@ namespace Common.Test
             (Key.Digit4, "플레이어 공격력 증가 걸기 (10초, 3번까지 겹침)", () => OnAddAttackBuff?.Invoke()),
         };
 
+        //`와 같이 누르는 보스 패턴 키 (0은 10번째)
+        private static readonly Key[] BossPatternKeys =
+        {
+            Key.Digit1, Key.Digit2, Key.Digit3, Key.Digit4, Key.Digit5, Key.Digit6, Key.Digit7, Key.Digit8, Key.Digit9, Key.Digit0,
+        };
+
         //누르고 있는 동안만 켜지는 테스트 키 목록. 누를 때 true, 뗄 때 false를 보낸다
         private static readonly (Key key, string description, Action<bool> action)[] HoldKeys =
         {
@@ -58,6 +77,32 @@ namespace Common.Test
         {
             var keyboard = Keyboard.current;
             if (keyboard == null) return;
+            //멈춘 동안에도 누르고 있던 키를 떼는 것은 알린다 (퀵이동이 켜진 채 남지 않게)
+            if (Suspended)
+            {
+                foreach (var holdKey in HoldKeys)
+                    if (keyboard[holdKey.key].wasReleasedThisFrame) holdKey.action(false);
+                return;
+            }
+
+            //`를 누른 동안은 숫자 · L · N · C가 보스 테스트 키다 (숫자 테스트 키는 같이 나가지 않는다. `는 게임 조작 키가 아니다)
+            if (keyboard.backquoteKey.isPressed)
+            {
+                for (int i = 0; i < BossPatternKeys.Length; i++)
+                {
+                    if (!keyboard[BossPatternKeys[i]].wasPressedThisFrame) continue;
+                    Debug.Log($"[테스트 키] `+{(i + 1) % 10} : 보스 패턴 {i + 1}번째 바로 실행");
+                    OnForceBossPattern?.Invoke(i);
+                }
+                if (keyboard.lKey.wasPressedThisFrame) OnListBossPatterns?.Invoke();
+                if (keyboard.nKey.wasPressedThisFrame)
+                {
+                    Debug.Log("[테스트 키] `+N : 보스 다음 페이즈로");
+                    OnSkipBossPhase?.Invoke();
+                }
+                if (keyboard.cKey.wasPressedThisFrame) OnToggleCompressPanel?.Invoke();
+                return;
+            }
 
             foreach (var testKey in TestKeys)
             {

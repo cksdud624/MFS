@@ -65,6 +65,8 @@ namespace InGame.Component
         private void Strike()
         {
             Vector2 center = (Vector2)transform.position + _objectContext.ColliderOffset;
+            //작업 도구 판정 보기 (2026/11/30): 에디터 · 개발용 빌드에서 켜져 있을 때만 기록한다
+            InGame.Battle.HitShapeLog.Box(center, new Vector2(CounterPressStrikeHalfWidth * 2f, CounterPressStrikeHalfHeight * 2f), 0f, "카운터 공격");
             int power = CounterPressStrikePower;
             //정박에 누른 카운터는 위력이 오른다 (플레이어만)
             //박 맞추기가 켜져 있으면 정박에 가까운 만큼 부드럽게 오른다

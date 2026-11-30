@@ -418,8 +418,10 @@ namespace InGame.Component
         {
             //근접 카운터인지 (받아낸 순간 상대 몸이 가까웠는지). 반격의 경직이 늘어난다
             _objectContext.SetNearCounter(GetCounterDistance() <= NearCounterDistance);
-            //공격이 시작되면 방향이 잠기므로 반격을 걸기 전에 돌려둔다
-            _objectContext.SetDirection(attackerSide);
+            //공격이 시작되면 방향이 잠기므로 반격을 걸기 전에 돌려둔다.
+            //2026/11/29 : 받아낸 순간 가장 가까운 적 몸 쪽으로 돈다 (카운터 · 반격 그림이 카운터를 일으킨 적을 보게). 예전에는 공격 판정 상자 가운데 쪽으로 돌아서,
+            //큰 베기(명세서 패턴)를 받아내면 상자 가운데가 몸 반대편이라 적을 등지고 반격 그림이 나갔다. 적을 못 찾으면 예전 방식
+            _objectContext.SetDirection(GetNearestEnemySide(attackerSide));
             _objectContext.SetAttackCommands(_counterAttackCommands);
             _objectContext.SetActionType(ActionType.CounterAttack);
             //묶임이 끝나 움직이던 중(카운터 자세만 남음)에 받아냈으면 행동 상태로 들어가 반격한다. 행동 상태면 그 상태가 알림을 받고 반격한다
@@ -431,6 +433,26 @@ namespace InGame.Component
             _objectContext.SetCountering(false);
             _objectContext.NotifyCounterSuccess();
             _stateMachine.ChangeState(FSMState.Action);
+        }
+
+        //가장 가까운 적 몸이 내 왼쪽인지 오른쪽인지 (적이 없거나 바로 위 · 아래면 fallback)
+        private Direction GetNearestEnemySide(Direction fallback)
+        {
+            Vector2 myCenter = _objectContext.Position + _objectContext.ColliderOffset;
+            float best = float.MaxValue;
+            float dx = 0f;
+            foreach (var bridge in KitFxBridge.All)
+            {
+                var other = bridge != null ? bridge.Context : null;
+                if (other == null || other == _objectContext || other.IsDead || !_objectContext.IsHostileTo(other)) continue;
+                Vector2 center = other.Position + other.ColliderOffset;
+                float distance = (center - myCenter).sqrMagnitude;
+                if (distance >= best) continue;
+                best = distance;
+                dx = center.x - myCenter.x;
+            }
+            if (best == float.MaxValue || Mathf.Abs(dx) < 0.05f) return fallback;
+            return dx < 0f ? Direction.Left : Direction.Right;
         }
 
         /// <summary>

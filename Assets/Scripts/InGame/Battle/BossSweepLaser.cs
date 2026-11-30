@@ -73,6 +73,12 @@ namespace InGame.Battle
             float lastAngle = _hasLastAngle ? _lastAngle : angle;
             _lastAngle = angle;
             _hasLastAngle = true;
+            //작업 도구 판정 보기 (2026/11/30): 에디터 · 개발용 빌드에서 켜져 있을 때만 기록한다
+            if (HitShapeLog.Enabled)
+            {
+                Vector2 dir = new(Mathf.Cos(angle * Mathf.Deg2Rad), Mathf.Sin(angle * Mathf.Deg2Rad));
+                HitShapeLog.Box(Origin() + dir * (BossSweepLaserLength * 0.5f), new Vector2(BossSweepLaserLength, BossSweepLaserThickness), angle, "회전 레이저");
+            }
             if (_hitThisTurn || _player == null || _playerTransform == null || _player.IsDead) return;
             Vector2 from = Origin();
             Vector2 center = (Vector2)_playerTransform.position + _player.ColliderOffset;

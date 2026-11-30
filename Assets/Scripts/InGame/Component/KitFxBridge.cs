@@ -30,6 +30,8 @@ namespace InGame.Component
         private int _owner;
         //이 오브젝트의 상태 (궁극기가 맞힐 대상을 찾을 때 쓴다)
         public ObjectContext Context => _objectContext;
+        //2026/11/30 : 연출 재생기에서 이 오브젝트의 번호 (따라가기 · 몸 효과 · 히트스톱 한쪽만). 작업 도구가 같은 번호로 미리보기할 때 쓴다
+        public int Owner => _owner;
         //지금 살아 있는 연출 브리지들 (오브젝트마다 하나)
         public static IEnumerable<KitFxBridge> All => Bridges.Values;
         //카운터 자세가 막 시작됐는지 보려고 지난 프레임 값을 둔다

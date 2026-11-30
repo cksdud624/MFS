@@ -180,7 +180,8 @@ namespace InGame.Battle
 
         private void OnGUI()
         {
-            if (Event.current.type != EventType.Repaint) return;
+            if (Event.current.type != EventType.Repaint || BattleStageView.HiddenForTools) return;
+            using var toolTarget = ToolScreenTarget.BeginGui();
             var camera = Camera.main;
             if (camera == null) return;
             if (_white == null)

@@ -32,6 +32,21 @@ namespace InGame.Battle
             if (shake > 0f) feel._shake = Mathf.Max(feel._shake, shake);
         }
 
+        /// <summary>
+        /// 테스트 · 작업 도구용 빠르기 배율 (2026/11/30, 1 = 그대로 · 0.5 = 절반 · 0 = 멈춤). 전투 빠르기 · 히트스톱 위에 곱한다.
+        /// 도구가 끝나면 1로 되돌린다. 1보다 작게 바꿀 때 스스로 만들어진다
+        /// </summary>
+        public static float ToolTimeScale
+        {
+            get => _toolTimeScale;
+            set
+            {
+                _toolTimeScale = Mathf.Clamp01(value);
+                if (_toolTimeScale < 1f) EnsureInstance();
+            }
+        }
+        private static float _toolTimeScale = 1f;
+
         /// <summary>전투 빠르기(BattleTimeScale)를 건다. 플레이어가 생길 때 부른다</summary>
         public static void Ensure() => EnsureInstance();
 
@@ -78,6 +93,7 @@ namespace InGame.Battle
             float timeScale = BattleTimeScale * (_hitStopRemain > 0f ? HitStopTimeScale : 1f);
             var fx = MoriFx.MoriFxPlayer.Main;
             if (fx != null) timeScale *= Mathf.Clamp01(fx.Screen.timeScale);
+            timeScale *= _toolTimeScale;
             if (timeScale < 1f)
             {
                 Time.timeScale = timeScale;
@@ -98,7 +114,8 @@ namespace InGame.Battle
 
         private void OnGUI()
         {
-            if (_flash.a <= 0.003f || Event.current.type != EventType.Repaint) return;
+            if (_flash.a <= 0.003f || Event.current.type != EventType.Repaint || BattleStageView.HiddenForTools) return;
+            using var toolTarget = ToolScreenTarget.BeginGui();
             if (_white == null)
             {
                 _white = new Texture2D(1, 1);

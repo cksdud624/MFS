@@ -47,6 +47,8 @@ namespace InGame.Object
         public long ObjectId => ObjectContext.ObjectData.Id;
         //다른 오브젝트가 이 오브젝트의 상태를 볼 때 쓴다 (결투자가 플레이어의 빈틈을 본다)
         public ObjectContext Context => ObjectContext;
+        //2026/11/30 : 이 오브젝트의 입력 통로. 플레이어 · AI와 같은 경로로 동작을 내야 하는 도구(테스트 · 작업 도구)가 쓴다
+        public InputContext ActionInput => InputContext;
         //진영. 생성할 때 스포너가 정한다
         public Team Team => ObjectContext.Team;
         //몸통 중심(콜라이더 중점). 원점은 발밑이라 카메라가 바라볼 곳처럼 몸을 가리킬 때는 이쪽을 쓴다

@@ -289,6 +289,11 @@ namespace InGame.Component.Controller
             ObjectContext.OnPhaseChanged += HandlePhaseChanged;
             ObjectContext.OnDead += HandleDead;
             ObjectContext.OnAttackEnd += HandleAttackEnd;
+#if UNITY_EDITOR
+            Common.Test.EditorTestKeys.OnForceBossPattern += HandleTestPattern;
+            Common.Test.EditorTestKeys.OnListBossPatterns += HandleTestPatternList;
+            Common.Test.EditorTestKeys.OnSkipBossPhase += HandleTestSkipPhase;
+#endif
         }
 
         protected override void FixedUpdateBrain()
@@ -318,6 +323,11 @@ namespace InGame.Component.Controller
                 ObjectContext.OnDead -= HandleDead;
                 ObjectContext.OnAttackEnd -= HandleAttackEnd;
             }
+#if UNITY_EDITOR
+            Common.Test.EditorTestKeys.OnForceBossPattern -= HandleTestPattern;
+            Common.Test.EditorTestKeys.OnListBossPatterns -= HandleTestPatternList;
+            Common.Test.EditorTestKeys.OnSkipBossPhase -= HandleTestSkipPhase;
+#endif
             UnwatchPlayer();
 
             //하던 패턴의 취소가 상태의 OnExit에 있으므로 떨어져 나갈 때도 지금 상태를 끝낸다
@@ -325,6 +335,84 @@ namespace InGame.Component.Controller
             _stateMachine = null;
         }
         #endregion
+
+#if UNITY_EDITOR || MFS_DEVTOOLS
+        #region Test (에디터 테스트 키 · 작업 도구)
+        //테스트 키로 고를 수 있는 패턴: 이 보스 설계(표)의 패턴 중 쉬고 있는(BossForcedOnlyPatterns) 것이 아닌 것. 표 번호순.
+        //2026/11/30 : 페이즈와 상관없이 늘 같은 번호로 모두 고른다 (1페이즈를 깨지 않고도 2 · 3페이즈 패턴을 바로 시험하게)
+        public System.Collections.Generic.List<BossPatternDefinition> GetTestPatterns()
+        {
+            var list = new System.Collections.Generic.List<BossPatternDefinition>();
+            if (Definition == null) return list;
+            foreach (var patternDefinition in Definition.Patterns)
+            {
+                if (BossForcedOnlyPatterns.Contains(patternDefinition.Id)) continue;
+                if (!TryGetPattern(patternDefinition.Id, out _)) continue;
+                list.Add(patternDefinition);
+            }
+            list.Sort((a, b) => a.Id.CompareTo(b.Id));
+            return list;
+        }
+
+        //지금 상태 이름 (작업 도구 표시용: Intro · Idle · Pattern · Groggy · PhaseTransition · Dead)
+        public string TestStateName => _stateMachine != null ? _stateMachine.CurrentKey.ToString() : "-";
+
+        /// <summary>
+        /// 그 패턴을 하던 것을 끊고 바로 실행한다 (2026/11/30, 테스트 키 · 작업 도구가 같이 쓴다). 쉬는 시간 · 마디를 기다리지 않는다. 패턴의 Sync가 박을 맞춘다
+        /// </summary>
+        public bool RunTestPattern(long patternId)
+        {
+            if (!IsEngaged) return false;
+            string name = TryGetPattern(patternId, out var pattern) ? pattern.Name : patternId.ToString();
+            bool started = StartReaction(patternId, true);
+            Debug.Log($"[테스트] 보스 패턴 {patternId} {name} " + (started ? "실행" : "지금은 못 함 (굳음 · 페이즈 전환 · 연출 중)"));
+            if (started) InGame.Battle.BattleCues.ShowAbove(transform, 6f, $"[테스트] {name}", Color.white, 0.8f);
+            return started;
+        }
+
+        /// <summary>체력바 하나를 비워 다음 페이즈로 (평소 페이즈 전환과 같다: 하던 패턴을 끊고 2초 전환). 넘겼으면 true</summary>
+        public bool SkipPhaseForTest()
+        {
+            if (!IsEngaged || ObjectContext == null) return false;
+            if (Phase >= ObjectContext.PhaseCount - 1)
+            {
+                Debug.Log($"[테스트] 이미 마지막 페이즈({Phase + 1}/{ObjectContext.PhaseCount})예요");
+                return false;
+            }
+            ObjectContext.SetHp(0);
+            Debug.Log($"[테스트] 보스 페이즈 {Phase + 2}/{ObjectContext.PhaseCount}로");
+            return true;
+        }
+
+#if UNITY_EDITOR
+        //` + 숫자: 그 번호의 패턴을 바로 실행
+        private void HandleTestPattern(int index)
+        {
+            if (!IsEngaged) return;
+            var list = GetTestPatterns();
+            if (index < 0 || index >= list.Count)
+            {
+                Debug.Log($"[테스트 키] {Definition?.Name}의 패턴은 {list.Count}개라 {index + 1}번째가 없어요 (` + L 로 번호표)");
+                return;
+            }
+            RunTestPattern(list[index].Id);
+        }
+
+        //` + L:  고를 수 있는 패턴 번호표
+        private void HandleTestPatternList()
+        {
+            var list = GetTestPatterns();
+            var text = new System.Text.StringBuilder($"[테스트 키] {Definition?.Name} 보스 패턴 (` + 숫자, 지금 페이즈 {Phase + 1}/{ObjectContext.PhaseCount} · `+N 다음 페이즈 · `+O 작업 오버레이):");
+            for (int i = 0; i < list.Count; i++)
+                text.Append($"\n  `+{(i + 1) % 10} → {list[i].Id} {list[i].Name}");
+            Debug.Log(text.ToString());
+        }
+
+        //` + N: 다음 페이즈로
+        private void HandleTestSkipPhase() => SkipPhaseForTest();
+#endif
+        #endregion
+#endif
 
         #region Event Handlers
         //체력바 하나가 다 깎였다. 하던 패턴을 끊고 전환한다. 체력바는 쓰러질 때까지 하나씩만 넘어가므로 전환 중에 다시 올 일은 없다

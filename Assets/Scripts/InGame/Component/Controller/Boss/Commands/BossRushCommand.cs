@@ -150,6 +150,8 @@ namespace InGame.Component.Controller.Boss.Commands
             var gameContext = boss.GameContext;
             if (gameContext == null) return false;
             Vector2 center = (Vector2)boss.transform.position + context.ColliderOffset;
+            //작업 도구 판정 보기 (2026/11/30): 에디터 · 개발용 빌드에서 켜져 있을 때만 기록한다
+            HitShapeLog.Box(center, BossRushHitSize, 0f, "돌진");
             int count = Physics2D.OverlapBoxNonAlloc(center, BossRushHitSize, 0f, Overlaps);
             for (int i = 0; i < count; i++)
             {

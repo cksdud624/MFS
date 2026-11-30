@@ -40,6 +40,9 @@ namespace Mori.Client
             head.Clear(); keyList.Clear(); body.Clear();
             var F = FxStore.F;
 
+            // 2026/11/30 : 실제 게임(메인 KitFxBridge)은 연출 카드만 재생한다 — 이 칸의 연결은 카드로 옮겨야 게임에 나온다
+            Note(head, "실제 게임은 ‘연출’ 탭의 연출 카드만 재생해요. 이 칸의 프리팹 연결은 게임에 나오지 않으니, ‘연출’ 탭에서 그 순간을 고르고 " +
+                       "‘예전 프리팹 연결 가져오기’(카드가 비어 있을 때 보여요)로 카드로 옮겨 주세요. (이 칸 미리보기는 숨겨 둔 킷 결투장에서만 돌아서 실제 전투 화면에는 보이지 않아요)");
             Lbl(head, $"등록된 프리팹 {names.Count}개");
             Btn(head, "다시 읽기", () => { PrefabLib.Refresh(); Rebuild(); }, "Resources/MoriFx 폴더 · 프리팹 등록부를 다시 읽어요(프리팹을 새로 넣은 뒤)");
             On(Btn(head, F.glowFix ? "빛 보정: 켬" : "빛 보정: 끔", () => { F.glowFix = !F.glowFix; Changed(); },

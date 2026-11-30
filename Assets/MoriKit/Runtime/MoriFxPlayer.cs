@@ -55,6 +55,10 @@ namespace MoriFx
         [Serializable] public sealed class Clip { public string name; public Sprite[] frames; public float fps = 12; }
 
         public static MoriFxPlayer Main { get; private set; }
+        /// <summary>이펙트 프리팹을 만들거나 풀에서 꺼낸 직후(재생 전) 알림: (프리팹 이름, 오브젝트). 작업 도구가 값을 입혀 볼 때 쓴다(없으면 아무 일 없음)</summary>
+        public static event Action<string, GameObject> Spawned;
+        /// <summary>섬광을 그리는 동안 감쌀 범위(예: 화면 대신 텍스처에 그리기). 없으면 화면에 그린다</summary>
+        public static Func<IDisposable> GuiScope;
 
         public Camera cam;
         public List<Prefab> prefabs = new List<Prefab>();
@@ -147,6 +151,7 @@ namespace MoriFx
             var f = Screen.flash;
             if (f.a <= 0.001f || Event.current.type != EventType.Repaint) return;
             if (white == null) { white = new Texture2D(1, 1); white.SetPixel(0, 0, Color.white); white.Apply(); }
+            using var scope = GuiScope?.Invoke();
             var old = GUI.color; GUI.color = f;
             GUI.DrawTexture(new Rect(0, 0, UnityEngine.Screen.width, UnityEngine.Screen.height), white);
             GUI.color = old;
@@ -185,6 +190,8 @@ namespace MoriFx
                     if (k.seed != 0) { p.useAutoRandomSeed = false; p.randomSeed = (uint)(k.seed * 7919 + i * 104729); }
                     else p.useAutoRandomSeed = true;
                 }
+                try { Spawned?.Invoke(k.prefab, go); }
+                catch (Exception e) { Debug.LogException(e); }
                 foreach (var p in h.ps) p.Play(false);
                 return h;
             }

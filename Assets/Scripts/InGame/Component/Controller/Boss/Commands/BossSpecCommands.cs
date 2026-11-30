@@ -629,22 +629,50 @@ namespace InGame.Component.Controller.Boss.Commands
             float side = boss.transform.position.x >= arena.center.x ? 1f : -1f;
             boss.StopMove();
             context.BeginScriptedMotion(0f);
-            bool invincible = false;
+            //2026/11/29 : 구석으로 · 플레이어를 가로질러 날 때 지형(계단 · 기둥 · 솟은 바닥)에 걸려 갇히지 않게, 이 패턴 동안 몸을 키네마틱으로 바꿔 지형을 통과한다
+            var body = boss.GetComponent<Rigidbody2D>();
+            var bodyType = body != null ? body.bodyType : RigidbodyType2D.Dynamic;
+            if (body != null) body.bodyType = RigidbodyType2D.Kinematic;
+            //2026/11/30 : 압축 패턴은 일방적으로 피하는 패턴이라 패턴 내내 결투자를 때릴 수 없다 (공격하는 모습만 보인다)
+            context.SetInvincible(true);
+            bool invincible = true;
+            //2026/11/30 : 고화질 그림이 화면을 가로지르는 동안 숨겨 둔 몸 그림 (끝나면 되돌린다)
+            bool[] hiddenRenderers = null;
             try
             {
                 for (int cycle = 0; cycle < SpecCompressCycles; cycle++)
                 {
                     var corner = Corner(boss, side);
-                    if (cycle == 0)
+                    //2026/11/30 : 사이클마다 쓸 그림(근경 · 원경)과 위치 · 크기는 설정 에셋(Resources/BossHiRes/CompressSweepSettings)에서 매번 읽는다 (플레이 중 인스펙터에서 고치면 바로 반영)
+                    var settings = BossCompressSweepSettings.Load();
+                    bool front = settings.KindAt(cycle) == BossCompressSweepSettings.Kind.Front;
+                    var sweepFrames = HiResSweep.Frames(front ? SpecCompressFrontImagePath : SpecCompressBackImagePath);
+                    if (sweepFrames.Length > 0)
+                    {
+                        //고화질 그림이 압축 공간을 기준으로 한 고정 경로를 지나간다(카메라가 움직여도 그림은 따라가지 않는다). 기본 순서는 근경 → 원경 → 근경(패턴이 나오면 근경이 먼저).
+                        //그동안 몸은 숨기고 맵 안의 도착 구석으로 바로 옮겨 둔다(맵 밖으로 나가지 않아 갇히지 않는다). 그림이 빠져나가면 도트 몸이 구석에 다시 나타나 패턴을 이어 간다
+                        hiddenRenderers = HideRenderers(renderers);
+                        Teleport(boss, corner);
+                        //2026/11/30 : 지나가는 시간(박)과 가속 · 감속 커브는 설정 에셋에서 그림마다 정한다. 좁힌 맵이 그동안 풀리지 않게 유지를 늘린다
+                        var look = front ? settings.Front : settings.Back;
+                        float travel = Mathf.Max(0.25f, look.TravelBeats) * BattleBeat.BeatSeconds;
+                        BossSqueezeCommand.ExtendHold(Time.time + travel + 2f * BattleBeat.BeatSeconds);
+                        await HiResSweep.Play(boss, sweepFrames, side, look, front ? SpecCompressSortOffset : -SpecCompressSortOffset,
+                            settings.Fps, renderers, travel, cancellationToken);
+                        //2026/11/30 : 그림이 화면 밖으로 다 나간 뒤, 다음 박에 맞춰 도트 결투자가 들어온다 (박 중간에 끝나도 리듬이 어긋나지 않게)
+                        float enterAt = BossBeatClock.TimeOf(boss, System.Math.Ceiling(BossBeatClock.Now(boss) - 1e-6));
+                        while (Time.time < enterAt) await UniTask.WaitForFixedUpdate(cancellationToken);
+                        ShowRenderers(renderers, hiddenRenderers);
+                        hiddenRenderers = null;
+                        BattleStageView.Ring((Vector2)boss.transform.position + context.ColliderOffset, BattleStageView.ColCounter, 4f, 30f, 0.3f, 3f);
+                    }
+                    else if (cycle == 0)
                     {
                         await Fly(boss, corner, SpecCompressFirstMoveBeats * BattleBeat.BeatSeconds, null, cancellationToken);
                     }
                     else
                     {
-                        //플레이어를 가로질러 반대쪽 구석으로 (원근: 첫 번째는 뒤로 작게, 마지막은 앞으로 크게)
-                        bool front = cycle == SpecCompressCycles - 1;
-                        context.SetInvincible(true);
-                        invincible = true;
+                        //그림이 없으면 예전처럼 몸을 키우며 플레이어를 가로질러 반대쪽 구석으로 (원근: 원경은 뒤로 작게, 근경은 앞으로 크게)
                         float peak = front ? SpecCompressFrontScale : SpecCompressBackScale;
                         int order = front ? SpecCompressSortOffset : -SpecCompressSortOffset;
                         float dim = front ? 1f : 0.55f;
@@ -661,13 +689,13 @@ namespace InGame.Component.Controller.Boss.Commands
                             }
                         }, cancellationToken);
                         Restore(renderers, scales, orders, colors);
-                        context.SetInvincible(false);
-                        invincible = false;
                     }
                     boss.FaceTarget();
 
                     //사이클: 다음 마디 0박부터 2 · 4 · 6 · 8 · 10박
                     double origin = System.Math.Ceiling(BossBeatClock.Now(boss) / 4.0 - 1e-6) * 4.0;
+                    //2026/11/30 : 그림 때문에 사이클이 밀려도 이 사이클의 마지막 기둥까지는 맵이 좁혀져 있게 한다
+                    BossSqueezeCommand.ExtendHold(BossBeatClock.TimeOf(boss, origin + SpecCompressShots * 2 + 1));
                     for (int shot = 1; shot <= SpecCompressShots; shot++)
                     {
                         float arm = BossBeatClock.TimeOf(boss, origin + shot * 2);
@@ -690,9 +718,172 @@ namespace InGame.Component.Controller.Boss.Commands
             }
             finally
             {
+                if (hiddenRenderers != null) ShowRenderers(renderers, hiddenRenderers);
                 Restore(renderers, scales, orders, colors);
                 if (invincible && !cancellationToken.IsCancellationRequested) context.SetInvincible(false);
+                //2026/11/30 : 끝나면 떠 있던 자리 바로 아래 압축 바닥 위에 내려놓고 몸을 되돌린다 (천장 덩어리와 겹친 채 물리가 켜져 끼이지 않게)
+                if (boss != null && boss.Arena.width > 4f)
+                {
+                    CompressedSpace(boss, boss.transform.position.x, out float landFloor, out _);
+                    Teleport(boss, new Vector2(boss.transform.position.x, landFloor + 0.05f));
+                }
+                if (body != null) body.bodyType = bodyType;
                 context.EndScriptedMotion();
+            }
+        }
+
+#if UNITY_EDITOR || MFS_DEVTOOLS
+        /// <summary>
+        /// 압축 그림 조절 창(작업 오버레이의 압축 그림 창)의 미리보기 (2026/11/30): 패턴 없이 그 그림만 지금 설정으로 한 번 지나가게 한다. 결투자가 없으면 아무것도 하지 않는다
+        /// </summary>
+        public static bool PreviewSweep(bool front, float direction)
+        {
+            var boss = UnityEngine.Object.FindAnyObjectByType<ControllerBossAI>();
+            if (boss == null) return false;
+            var frames = HiResSweep.Frames(front ? SpecCompressFrontImagePath : SpecCompressBackImagePath);
+            if (frames.Length == 0) return false;
+            var settings = BossCompressSweepSettings.Load();
+            var look = front ? settings.Front : settings.Back;
+            HiResSweep.Play(boss, frames, direction, look, front ? SpecCompressSortOffset : -SpecCompressSortOffset,
+                settings.Fps, boss.GetComponentsInChildren<SpriteRenderer>(), Mathf.Max(0.25f, look.TravelBeats) * BattleBeat.BeatSeconds, boss.GetCancellationTokenOnDestroy()).Forget();
+            return true;
+        }
+#endif
+
+        //몸 그림을 숨긴다 (원래 켜져 있었는지를 돌려준다)
+        private static bool[] HideRenderers(SpriteRenderer[] renderers)
+        {
+            var shown = new bool[renderers.Length];
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                if (renderers[i] == null) continue;
+                shown[i] = renderers[i].enabled;
+                renderers[i].enabled = false;
+            }
+            return shown;
+        }
+
+        private static void ShowRenderers(SpriteRenderer[] renderers, bool[] shown)
+        {
+            for (int i = 0; i < renderers.Length && i < shown.Length; i++)
+                if (renderers[i] != null) renderers[i].enabled = shown[i];
+        }
+
+        //그 자리로 바로 옮긴다 (키네마틱 몸)
+        private static void Teleport(ControllerBossAI boss, Vector2 to)
+        {
+            boss.Context.SetScriptedVelocity(Vector2.zero);
+            var body = boss.GetComponent<Rigidbody2D>();
+            if (body != null) body.position = to;
+            boss.transform.position = to;
+        }
+
+        //지금 카메라에 보이는 월드 영역 (게임 평면 z = 0 기준. 카메라가 없으면 결투장 크기 기본값)
+        //2026/11/30 : 메인 카메라는 원근(Perspective)이다. 예전에는 직교 카메라만 셈해서 원근이면 엉뚱한 자리(월드 원점)에 그림을 그려 화면에 안 보였다
+        private static Rect ViewRect()
+        {
+            var camera = Camera.main;
+            if (camera == null) return BossFallbackView;
+            Vector3 position = camera.transform.position;
+            float height;
+            if (camera.orthographic) height = camera.orthographicSize * 2f;
+            else
+            {
+                float distance = Mathf.Max(0.1f, Mathf.Abs(position.z));
+                height = 2f * distance * Mathf.Tan(camera.fieldOfView * 0.5f * Mathf.Deg2Rad);
+            }
+            float width = height * camera.aspect;
+            return new Rect(position.x - width * 0.5f, position.y - height * 0.5f, width, height);
+        }
+
+        private static Rect BossFallbackView = new(0f, 0f, 40f, 22f);
+
+        /// <summary>
+        /// 압축 공간을 지나가는 고화질 그림 (2026/11/30). 압축 공간 가운데를 기준으로 한 고정 경로로 한쪽 화면 밖에서 반대쪽 화면 밖까지 지나간다.
+        /// 높이 = 시작할 때 화면 높이 × ViewHeight (1보다 크면 화면을 넘쳐 카메라를 가린다). 폴더의 스프라이트를 이름순으로 돌린다(한 장이면 정지 그림).
+        /// 위치 · 크기 · 밝기 · 방향 · 순서는 설정 에셋(BossCompressSweepSettings)에서 고친다
+        /// </summary>
+        private static class HiResSweep
+        {
+            //매번 새로 읽는다 (킷에서 내보낸 그림이 플레이 중에도 다음 패턴부터 바로 바뀌게)
+            public static Sprite[] Frames(string path)
+            {
+#if UNITY_EDITOR || MFS_DEVTOOLS
+                //작업 도구가 넣어 둔 그림이 있으면 그것 (내보내기 전 러프를 바로 보기)
+                var toolFrames = BossCompressSweepSettings.ToolFrames?.Invoke(path);
+                if (toolFrames != null && toolFrames.Length > 0) return toolFrames;
+#endif
+                var sprites = Resources.LoadAll<Sprite>(path);
+                if (sprites == null || sprites.Length == 0)
+                {
+                    var textures = Resources.LoadAll<Texture2D>(path);
+                    sprites = new Sprite[textures.Length];
+                    for (int i = 0; i < textures.Length; i++)
+                    {
+                        sprites[i] = Sprite.Create(textures[i], new Rect(0f, 0f, textures[i].width, textures[i].height), new Vector2(0.5f, 0.5f), 100f);
+                        sprites[i].name = textures[i].name;
+                    }
+                }
+                System.Array.Sort(sprites, (a, b) => string.CompareOrdinal(a.name, b.name));
+                return sprites;
+            }
+
+            //direction: 지나가는 쪽(+1 오른쪽으로, -1 왼쪽으로)
+            //2026/11/30 : 경로는 압축 공간 가운데(결투장 가운데 x · 압축 바닥과 천장 사이 y)를 기준으로 한 월드 고정 좌표다. 카메라가 움직여도 그림은 따라가지 않는다.
+            //크기와 기본 경로 길이는 시작할 때의 화면 크기로 한 번 정한다(근경이 화면을 가리는 크기). 위치 · 크기 · 밝기 · 방향은 설정 에셋에서 고친다
+            public static async UniTask Play(ControllerBossAI boss, Sprite[] frames, float direction, BossCompressSweepSettings.Image look, int orderOffset, float fps,
+                SpriteRenderer[] bodyRenderers, float duration, CancellationToken cancellationToken)
+            {
+                var go = new GameObject("Boss HiRes Sweep");
+                try
+                {
+                    var renderer = go.AddComponent<SpriteRenderer>();
+                    renderer.sprite = frames[0];
+                    //그림이 보는 쪽과 지나가는 쪽이 다르면 뒤집는다
+                    renderer.flipX = look.FacesRight ? direction < 0f : direction > 0f;
+                    var reference = bodyRenderers.Length > 0 ? bodyRenderers[0] : null;
+                    int baseOrder = 0;
+                    if (reference != null)
+                    {
+                        renderer.sortingLayerID = reference.sortingLayerID;
+                        renderer.sharedMaterial = reference.sharedMaterial;
+                        baseOrder = reference.sortingOrder;
+                    }
+                    renderer.sortingOrder = baseOrder + orderOffset;
+                    renderer.color = new Color(look.Brightness, look.Brightness, look.Brightness, 1f);
+
+                    //기준점과 크기 (시작할 때 한 번)
+                    var arena = boss.Arena;
+                    float anchorX = arena.width > 4f ? arena.center.x : boss.transform.position.x;
+                    CompressedSpace(boss, anchorX, out float floor, out float ceiling);
+                    var anchor = new Vector2(anchorX, (floor + ceiling) * 0.5f + look.OffsetY);
+                    var view = ViewRect();
+                    Vector2 spriteSize = frames[0] != null ? (Vector2)frames[0].bounds.size : Vector2.one;
+                    float scale = view.height * look.ViewHeight / Mathf.Max(0.01f, spriteSize.y);
+                    float halfWidth = spriteSize.x * scale * 0.5f;
+                    //기본 경로: 화면 밖에서 시작해 화면 밖에서 끝난다 (카메라가 기준점에서 비켜 있어도 보이는 곳에서 시작하지 않게)
+                    float halfTravel = view.width * 0.5f + Mathf.Abs(view.center.x - anchor.x) + halfWidth;
+                    float from = anchor.x - direction * halfTravel + direction * look.StartOffset;
+                    float to = anchor.x + direction * halfTravel + direction * look.EndOffset;
+                    go.transform.localScale = new Vector3(scale, scale, 1f);
+
+                    float begin = Time.time;
+                    duration = Mathf.Max(0.05f, duration);
+                    while (true)
+                    {
+                        float t = Mathf.Clamp01((Time.time - begin) / duration);
+                        //2026/11/30 : 이동 커브(가속 · 감속)를 따른다. 커브가 1을 넘었다 돌아오는 모양도 그대로 쓴다
+                        go.transform.position = new Vector3(Mathf.LerpUnclamped(from, to, look.Progress(t)), anchor.y, 0f);
+                        if (frames.Length > 1)
+                            renderer.sprite = frames[Mathf.FloorToInt((Time.time - begin) * Mathf.Max(1f, fps)) % frames.Length];
+                        if (t >= 1f) break;
+                        await UniTask.Yield(PlayerLoopTiming.Update, cancellationToken);
+                    }
+                }
+                finally
+                {
+                    if (go != null) UnityEngine.Object.Destroy(go);
+                }
             }
         }
 
@@ -773,7 +964,7 @@ namespace InGame.Component.Controller.Boss.Commands
                 return;
             }
             var arena = boss.Arena;
-            float baseFloor = BossBeatKit.FindSolidGround(x, arena.yMax - 0.5f);
+            float baseFloor = BossBeatKit.FindSolidGround(x, arena.yMax - 0.5f, true);
             float baseCeiling = BossAirMotion.GetCeiling(boss, baseFloor);
             floor = baseFloor + BossSqueezeBothFloor;
             ceiling = Mathf.Min(baseCeiling, floor + BossSqueezeCeilingRoom);

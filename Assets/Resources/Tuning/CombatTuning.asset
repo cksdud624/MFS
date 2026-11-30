@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 662e7446dffb4099a0920b14a0f8c9ee, type: 3}
+  m_Name: CombatTuning
+  m_EditorClassIdentifier: 
+  NearCounterDistance: 4
+  CounterSuccessStun: 2
+  NearCounterStunBonus: 2
+  SpecCounterAcceptBeats: 1.2
+  KitKnockSpeed: 30
+  KitKnockDistanceMultiplier: 2.8
+  KitKnockMinDistance: 6
+  KitKnockMaxDistance: 16
+  KitNearWallBounceDistance: 10
+  PlayerHurtInvincibleTime: 0.3
+  SpecLightningPower: 15
+  BossSweepLaserPower: 20

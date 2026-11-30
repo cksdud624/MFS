@@ -77,6 +77,8 @@ namespace InGame.Battle
 
         #region Public
         public static BattleStageView Instance => _instance;
+        //2026/11/30 : 작업 도구(킷 작업실)가 화면을 덮는 동안 전투 화면 정보(체력바 · 배너 · 알림)와 IMGUI 표시를 숨긴다. 도구가 켜고 끈다
+        public static bool HiddenForTools { get; set; }
 
         public static void Ensure()
         {
@@ -235,6 +237,15 @@ namespace InGame.Battle
 
         private void Update()
         {
+            if (_root != null) _root.style.display = HiddenForTools ? DisplayStyle.None : DisplayStyle.Flex;
+            //작업 도구가 텍스처를 주면 화면 대신 그 텍스처에 그린다 (킷 미리보기 칸)
+            var toolTarget = ToolScreenTarget.Panel;
+            if (_panel != null && _panel.targetTexture != toolTarget)
+            {
+                _panel.targetTexture = toolTarget;
+                _panel.clearColor = toolTarget != null;
+                _panel.colorClearValue = Color.clear;
+            }
             float dt = Time.unscaledDeltaTime;
             TickBeatSyncKeys();
             _fx.Tick(dt);

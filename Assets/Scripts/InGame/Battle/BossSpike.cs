@@ -76,6 +76,8 @@ namespace InGame.Battle
 
             float length = _length * extend;
             Vector2 center = new(_x, _up ? _baseY + length * 0.5f : _baseY - length * 0.5f);
+            //작업 도구 판정 보기 (2026/11/30): 에디터 · 개발용 빌드에서 켜져 있을 때만 기록한다
+            HitShapeLog.Box(center, new Vector2(_halfWidth * 2f, length), 0f, "낙뢰 · 가시");
             int count = Physics2D.OverlapBoxNonAlloc(center, new Vector2(_halfWidth * 2f, length), 0f, _overlaps);
             for (int i = 0; i < count; i++)
             {

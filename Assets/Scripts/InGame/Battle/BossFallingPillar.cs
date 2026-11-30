@@ -132,6 +132,8 @@ namespace InGame.Battle
         private void Crush(float bottom, float top)
         {
             var center = new Vector2(_x, (bottom + top) * 0.5f);
+            //작업 도구 판정 보기 (2026/11/30): 에디터 · 개발용 빌드에서 켜져 있을 때만 기록한다
+            HitShapeLog.Box(center, new Vector2(FallingPillarWidth, Mathf.Max(0.1f, top - bottom)), 0f, "떨어지는 기둥");
             int count = Physics2D.OverlapBoxNonAlloc(center, new Vector2(FallingPillarWidth, Mathf.Max(0.1f, top - bottom)), 0f, _overlaps);
             for (int i = 0; i < count; i++)
             {
@@ -172,6 +174,8 @@ namespace InGame.Battle
         private void PushOut()
         {
             var center = new Vector2(_x, _landY + FallingPillarHeight * 0.5f);
+            //작업 도구 판정 보기 (2026/11/30): 에디터 · 개발용 빌드에서 켜져 있을 때만 기록한다
+            HitShapeLog.Box(center, new Vector2(FallingPillarWidth, FallingPillarHeight), 0f, "기둥 착지");
             int count = Physics2D.OverlapBoxNonAlloc(center, new Vector2(FallingPillarWidth, FallingPillarHeight), 0f, _overlaps);
             for (int i = 0; i < count; i++)
             {
@@ -191,6 +195,8 @@ namespace InGame.Battle
             _exploded = true;
             var center = new Vector2(_x, _landY + FallingPillarHeight * 0.5f);
             var hit = new HashSet<ObjectContext>();
+            //작업 도구 판정 보기 (2026/11/30): 에디터 · 개발용 빌드에서 켜져 있을 때만 기록한다
+            HitShapeLog.Circle(center, FallingPillarBlastRadius, "기둥 폭발");
             int count = Physics2D.OverlapCircleNonAlloc(center, FallingPillarBlastRadius, _overlaps);
             for (int i = 0; i < count; i++)
             {

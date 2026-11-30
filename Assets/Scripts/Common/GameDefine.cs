@@ -333,12 +333,12 @@ namespace Common
         public const float CounterCooldown = 1f;
         //mori-kit 결투 규칙: 플레이어는 보통 공격에 맞아도 굳지 않고 잠깐 무적만 된다(이 시간, 초). 굳는 것은 결투자의 반격 · 크래시뿐
         //2026/11/29 : 0.45 → 0.3. 1박(170BPM 약 0.353초)보다 짧게 둔다. 길면 박마다 오는 공격(낙뢰 등)의 다음 타가 무적에 걸려 맞아도 데미지가 안 들어간다
-        public const float PlayerHurtInvincibleTime = 0.3f;
+        public static float PlayerHurtInvincibleTime => CombatTuning.Current.PlayerHurtInvincibleTime; //2026/11/30 : 전투 수치 에셋(Resources/Tuning/CombatTuning)으로 옮김 (기본 0.3f)
         //카운터 성공 보상 (mori-kit). 플레이어의 반격에 맞은 쪽은 최소 이만큼(초) 굳고, 받아낼 때 상대가 이 거리(칸) 안이면(근접 카운터) 더 굳는다
-        public const float CounterSuccessStun = 2f;
+        public static float CounterSuccessStun => CombatTuning.Current.CounterSuccessStun; //2026/11/30 : 전투 수치 에셋(Resources/Tuning/CombatTuning)으로 옮김 (기본 2f)
         //2026/11/29 : 2 → 4, 받아낸 순간 플레이어 몸과 상대 몸 가장자리 사이 거리로 잰다 (예전에는 공격 판정 상자 가운데까지 재서 큰 베기는 붙어 있어도 근접이 안 됐다)
-        public const float NearCounterDistance = 4f;
-        public const float NearCounterStunBonus = 2f;
+        public static float NearCounterDistance => CombatTuning.Current.NearCounterDistance; //2026/11/30 : 전투 수치 에셋(Resources/Tuning/CombatTuning)으로 옮김 (기본 4f)
+        public static float NearCounterStunBonus => CombatTuning.Current.NearCounterStunBonus; //2026/11/30 : 전투 수치 에셋(Resources/Tuning/CombatTuning)으로 옮김 (기본 2f)
         //카운터 크래시 때 결투자(플레이어가 아닌 쪽)가 굳는 시간(초)
         public const float CrashStun = 2f;
         //카운터에 성공하면 나가는 반격. AttackCommand 테이블에서 이 커맨드로 찾는다.
@@ -371,13 +371,13 @@ namespace Common
         //  · 튕긴 뒤: 평소 중력으로 날다가 바닥에서는 KitBounceFriction으로 서서히 멈춘다 (KitBounceStopSpeed 아래거나 KitBounceMaxTime이 지나면 끝)
         //테이블로 차후 관리해야하는 부분
         public static readonly bool UseKitKnockback = true;
-        public const float KitKnockSpeed = 30f;
+        public static float KitKnockSpeed => CombatTuning.Current.KitKnockSpeed; //2026/11/30 : 전투 수치 에셋(Resources/Tuning/CombatTuning)으로 옮김 (기본 30f)
         //메인 결투장(88칸)이 킷(60칸)보다 약 1.47배 크고 결투자도 1.35배라서, 킷 비율을 지킨 채 배율 · 최소 · 최대를 함께 약 1.4배로 키웠다 (킷: 2 · 2.2 · 6)
-        public const float KitKnockDistanceMultiplier = 2.8f;
+        public static float KitKnockDistanceMultiplier => CombatTuning.Current.KitKnockDistanceMultiplier; //2026/11/30 : 전투 수치 에셋(Resources/Tuning/CombatTuning)으로 옮김 (기본 2.8f)
         //2026/11/29 : 최소 · 최대 3.1 · 8.4 → 6 · 16. 너무 짧아 벽 · 바닥 · 낮은 지형 · 천장(결투장 높이 약 20칸)에 닿기 전에 멈추던 것.
         //최소는 초근접 카운터도 제대로 날아가게, 최대는 먼 카운터가 홈런처럼 끝없이 나가지 않게 둔다
-        public const float KitKnockMinDistance = 6f;
-        public const float KitKnockMaxDistance = 16f;
+        public static float KitKnockMinDistance => CombatTuning.Current.KitKnockMinDistance; //2026/11/30 : 전투 수치 에셋(Resources/Tuning/CombatTuning)으로 옮김 (기본 6f)
+        public static float KitKnockMaxDistance => CombatTuning.Current.KitKnockMaxDistance; //2026/11/30 : 전투 수치 에셋(Resources/Tuning/CombatTuning)으로 옮김 (기본 16f)
         //2026/11/29 : 위로 뜨는 값 0 · 세로 제한 없음(1). 넉백은 때린 쪽 중심 → 맞은 쪽 중심 직선 그대로 날아가고, 그 직선에서 처음 닿는 실제 지형에서 튕긴다
         public const float KitKnockLift = 0f;
         public const float KitKnockLiftCap = 1f;
@@ -390,7 +390,7 @@ namespace Common
         //근접 월 바운스 (mori-kit): 넉백을 시작한 자리에서 이 거리 안에서 부딪히면 경직을 더 준다. 넉백 거리를 1.4배 키운 만큼 킷(6)도 1.4배
         //테이블로 차후 관리해야하는 부분
         //2026/11/29 : 8.4 → 10 (넉백 최대 거리를 16으로 늘린 만큼. 최대의 약 2/3까지 근접)
-        public const float KitNearWallBounceDistance = 10f;
+        public static float KitNearWallBounceDistance => CombatTuning.Current.KitNearWallBounceDistance; //2026/11/30 : 전투 수치 에셋(Resources/Tuning/CombatTuning)으로 옮김 (기본 10f)
         public const float NearWallBounceStagger = 2f;
 
         #region Counter Rules (mori-kit)
@@ -696,6 +696,8 @@ namespace Common
             201, 202, 203, 204, 205, 142, 143, 127,
             //2026/11/28 명세서 패턴으로 바꾸며 쉬게 한 리듬 프레이즈 · 맵 패턴, 그리고 후속 공격(마디가 직접 고른다)
             211, 212, 213, 214, 215, 216, 217, 218, 141, 145, 155,
+            //2026/11/30 큰 스킬(오버드라이브 · 적용 미정). 스스로 고르지 않고 테스트 키 목록에서도 뺀다
+            301,
         };
         //맵을 좁혀 둔 동안(대지 · 천장 좁히기) 다음 패턴은 반드시 이 기둥 패턴 중에서 고른다 (좁힌 공간을 기둥으로 몰아붙인다).
         //117 바닥 찌르기 · 118 움직이는 데미지 기둥 · 116 폭격 · 134 낙뢰 기둥
@@ -738,6 +740,15 @@ namespace Common
             new long[] { 151, 152, 153, 154, 156 },
             new long[] { 151, 152, 153, 164, 162, 156 },
             new long[] { 151, 152, 153, 164, 162, 156 },
+        };
+        //2026/11/30 : 페이즈에 들어간 뒤 맨 처음 무조건 이 순서대로 쓰는 패턴 (그 뒤 마디를 처음부터 센다)
+        //  1페이즈 151 차징 베기 / 2페이즈 164 회전(시계) 레이저 → 162 압축 / 3페이즈 없음
+        //테이블로 차후 관리해야하는 부분
+        public static readonly long[][] BossPhaseOpeningPatterns =
+        {
+            new long[] { 151 },
+            new long[] { 164, 162 },
+            new long[] { },
         };
         public static readonly long[][] BossPhaseMapPatterns =
         {
@@ -1058,7 +1069,7 @@ namespace Common
         public const float SpecQuadStandOff = 4f;           //쫓아갈 때 플레이어 옆으로 떨어지는 거리(칸)
         public const float SpecQuadChaseMaxSpeed = 80f;     //첫 1박 안에 SpecQuadStandOff까지 들어가려고 빨라지는 최고 속도(칸/초. 허공에서 베지 않게)
         //카운터는 치기 직전 이 박 안에 누른 것만 받아낸다 (차징 중 미리 누른 카운터는 공격에 대한 카운터가 아니다. 명세서 P1-01 또 추가)
-        public const float SpecCounterAcceptBeats = 1.2f;
+        public static float SpecCounterAcceptBeats => CombatTuning.Current.SpecCounterAcceptBeats; //2026/11/30 : 전투 수치 에셋(Resources/Tuning/CombatTuning)으로 옮김 (기본 1.2f)
         public const float SpecSlideDistance = 16f;         //P1-03 슬라이드 한 번 거리 · 걸리는 박 · 판정 높이(점프로 넘는다) · 위력 (2026/11/28 수정 명세: 7 → 16칸)
         public const float SpecSlideBeats = 1f;
         public const float SpecSlideMaxSpeed = 60f;          //돌진 최고 속도(칸/초, 바닥 · 천장에서 꺾여 남은 거리를 갈 때)
@@ -1072,7 +1083,7 @@ namespace Common
         public const int SpecLightningCount = 16;           //P1-04 낙뢰: 1박마다 16번, 떨어질 자리 예고(박)
         public const float SpecLightningLeadBeats = 2f;
         //P1-04 낙뢰 공격력 (2026/11/29: 데미지 기둥 공격력 5는 플레이어 기계 방어력 5에 막혀 0이 됐다. 방어력을 빼고 10이 들어간다)
-        public const int SpecLightningPower = 15;
+        public static int SpecLightningPower => CombatTuning.Current.SpecLightningPower; //2026/11/30 : 전투 수치 에셋(Resources/Tuning/CombatTuning)으로 옮김 (기본 15)
         public const float SpecDiveWidth = 14f;             //P1-04 내려찍기 판정 폭 · 높이 · 위력 (2026/11/28 수정 명세: 압도적 범위)
         public const float SpecDiveHeight = 4f;
         public const int SpecDivePower = 28;
@@ -1080,7 +1091,7 @@ namespace Common
         public const float SpecLaserGapBeats = 1f;
         public const float BossSweepLaserThickness = 0.9f;
         public const float BossSweepLaserLength = 120f;     //맵 끝까지 닿는 길이
-        public const int BossSweepLaserPower = 20;
+        public static int BossSweepLaserPower => CombatTuning.Current.BossSweepLaserPower; //2026/11/30 : 전투 수치 에셋(Resources/Tuning/CombatTuning)으로 옮김 (기본 20)
         public const float SpecSpinRadius = 7f;             //P1-05 분쇄기 회전 베기 반폭 · 높이 · 깎는 간격(박) · 한 번에 깎는 체력, 카운터 어택 반폭
         public const float SpecSpinHeight = 5f;
         public const float SpecGrinderTickBeats = 0.25f;
@@ -1100,6 +1111,10 @@ namespace Common
         public const float SpecCompressBackScale = 0.5f;
         public const float SpecCompressFrontScale = 2f;
         public const int SpecCompressSortOffset = 400;
+        //P2-02 가로지르기 고화질 그림 (2026/11/30): 근경 · 원경 그림 폴더(Resources 안). 위치 · 크기 · 밝기 · 방향 · 순서 · 초당 프레임은
+        //플레이 중에도 고칠 수 있게 설정 에셋 Resources/BossHiRes/CompressSweepSettings(BossCompressSweepSettings)로 옮겼다
+        public const string SpecCompressBackImagePath = "BossHiRes/CompressBack";
+        public const string SpecCompressFrontImagePath = "BossHiRes/CompressFront";
         public const int AfterimageFromPhase = 1;           //P2-01 잔상 참격: 시작 페이즈(0부터 = 2페이즈), 쏘기까지 최소(박, 그 뒤 첫 강박에 쏜다)
         public const float AfterimageMinLeadBeats = 2f;
         //참격: 마지막 베기 방향(8방향)으로 결투장 끝까지. 2026/11/28 추가추가: 범위를 키움(두께 0.8 → 1.6, 길이 2.4 → 6), 지나갈 길에 잔상을 AfterimageTrailSpacing 간격으로 줄지어 표시
