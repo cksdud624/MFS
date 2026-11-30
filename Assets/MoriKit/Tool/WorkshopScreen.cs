@@ -237,7 +237,7 @@ namespace Mori.Client
             });
             var tb = new VisualElement(); tb.AddToClassList("ws-tune"); sv.Add(tb);
             var cardHost = new VisualElement(); sv.Add(cardHost);
-            cards = new CardPanel(cardHost, () => null, () => null, () => play);
+            cards = new CardPanel(cardHost, () => play);
             RealFx.Install();                        // 2026/11/30 : 실제 게임 연출 재생기에도 빠른 조율 값을 입힌다
             Button tabSize = null, tabCard = null;
             void Tab(int k)

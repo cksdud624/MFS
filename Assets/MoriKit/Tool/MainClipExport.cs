@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using Mori.Core.Fight;
 using UnityEditor;
 using UnityEngine;
 
@@ -44,7 +43,9 @@ namespace Mori.Client
         };
 
         /// <summary>메인 PPU(메인 1칸 = 몇 px).</summary>
-        public static float MainPpu => Mathf.Max(1f, PostSettings.Ppu * (float)FightUnit.S);
+        // 킷 1U 를 메인 단위로(예전 FightUnit.S = 0.64 / 3 — 메인 GameDefine.KitFxUnitScale 의 역수). 2026/11/30 정리 2묶음: 킷 결투 코드를 지우며 값만 남김
+        const float KIT_UNIT_S = 0.64f / 3f;
+        public static float MainPpu => Mathf.Max(1f, PostSettings.Ppu * KIT_UNIT_S);
 
         static string Full(string assetPath) => Path.Combine(Path.GetDirectoryName(Application.dataPath) ?? "", assetPath);
         static string Safe(string s) { foreach (var c in Path.GetInvalidFileNameChars()) s = s.Replace(c, '_'); return s.Replace(' ', '_'); }

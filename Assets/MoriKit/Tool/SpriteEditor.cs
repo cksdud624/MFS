@@ -22,7 +22,6 @@ namespace Mori.Client
     {
         public readonly VisualElement Root;
         public bool Open { get; private set; }
-        public bool Freeze = true;
         public bool Pin = true;
         /// <summary>지금 고른 색.</summary>
         public Color32 PickColor => colors.Main;
@@ -115,13 +114,11 @@ namespace Mori.Client
         Cel CurCel => frames.Count == 0 || rows.Count == 0 ? null : F.Cels[Mathf.Clamp(ri, 0, rows.Count - 1)];
         float MsOf(int f) => frames[f].Dur * 1000f / fps;
         // 2026/11/30 : 작업실 미리보기가 실제 전투 화면일 때 쓰는 것
-        Button boxesBtn;
         /// <summary>지금 고른 프레임이 시작하는 시각(ms) — ‘캐릭터가 이 동작 고정’ 을 실제 플레이어에 입힐 때</summary>
         public float FrameStartMs { get { float ms = 0; for (int i = 0; i < fi && i < frames.Count; i++) ms += MsOf(i); return ms; } }
         /// <summary>숨겨 둔 킷 결투장에만 듣는 단추를 숨긴다(판정 보기 → 작업 오버레이 ‘판정 보기’ 를 쓴다)</summary>
         public void HideStageOnlyButtons()
         {
-            if (boxesBtn != null) boxesBtn.style.display = DisplayStyle.None;
             if (pinBtn != null) pinBtn.tooltip = "실제 플레이어가 이 동작(고른 프레임)을 보여 줘요 · 연출 탭 순간 미리보기 중엔 그쪽이 우선";
         }
 
@@ -192,7 +189,7 @@ namespace Mori.Client
         readonly TextField keyField, rowName;
         readonly IntegerField durField, fpsField, wField, hField, rwField, rhField, rowOp, onionField;
         readonly Dictionary<Tool, Button> toolBtns = new Dictionary<Tool, Button>();
-        readonly Button mirrorBtn, gridBtn, onionBtn, playBtn, loopBtn, freezeBtn, pinBtn, clipBtn, visBtn, lockBtn;
+        readonly Button mirrorBtn, gridBtn, onionBtn, playBtn, loopBtn, pinBtn, clipBtn, visBtn, lockBtn;
         readonly ColorPanel colors;
         readonly VisualElement importList;
         IntegerField cellW, cellH;
@@ -449,8 +446,6 @@ namespace Mori.Client
             var opt = El(tlBox, "ae-row");          // 아래에서 레이어 속성 줄 오른쪽 끝(타임라인 칸 바깥 위 · 오른쪽)으로 옮김
             opt.style.marginBottom = 0;
             pinBtn = Btn(opt, "캐릭터가 이 동작 고정", () => { Pin = !Pin; Refresh(); }, "결투 · 미리보기 캐릭터가 이 동작을 계속 재생");
-            if (!full) freezeBtn = Btn(opt, "결투 멈춤", () => { Freeze = !Freeze; Refresh(); }, "편집하는 동안 결투를 멈춤");
-            boxesBtn = Btn(opt, "판정 보기", () => StageField.ShowBoxes = !StageField.ShowBoxes, "몸판정 · 공격 판정 겹쳐 보기");
 
             // ── 색: 떠 있는 ‘컬러’ 창(2026/11/30) — 어디든 옮기고 접을 수 있음. 작업실에선 오른쪽 아래가 처음 자리(FloatColorsIn)
             //    옆 칸이 없어진 만큼 그림 칸이 넓어진다(높은 해상도 그림용)
@@ -700,7 +695,6 @@ namespace Mori.Client
             Open = false;
             Root.style.display = DisplayStyle.None;
             ArtLib.ClearLive(key);
-            StageField.ForceHero = StageField.ForceFoe = null;
             OnClosed?.Invoke();
         }
 
@@ -3508,7 +3502,6 @@ namespace Mori.Client
             playBtn.text = play ? "■ 정지" : "▶ 재생";
             playBtn.EnableInClassList("ae-btn--on", play);
             pinBtn.EnableInClassList("ae-btn--on", Pin);
-            freezeBtn?.EnableInClassList("ae-btn--on", Freeze);
             brushL.text = brush + "px";
             if (R != null)
             {
@@ -5393,8 +5386,6 @@ namespace Mori.Client
                 if (f != fi) { fi = f; if (fi < stale.Count && stale[fi]) ComposeFrame(fi); Tex(img, frameTex[fi], 1, Color.white); RefreshTime(); RebuildTimeline(); }
                 if (!loop && playMs >= total) { play = false; Refresh(); }
             }
-            StageField.ForceHero = Pin && key != null && key.StartsWith("hero-") ? key : null;
-            StageField.ForceFoe = Pin && key != null && key.StartsWith("foe-") ? key : null;
         }
 
         // ───────── 화면 전체 키 듣기 · 방향키 연속 이동 ─────────
@@ -5663,7 +5654,6 @@ namespace Mori.Client
                 case "celClear": CelClear(); break;
                 case "durDown": SetDur(d => d - 1); break;
                 case "durUp": SetDur(d => d + 1); break;
-                case "boxes": StageField.ShowBoxes = !StageField.ShowBoxes; break;
                 case "keysPanel": ToggleKeys(); break;
                 case "importRefresh": BuildImports(); break;
                 case "onionMore": onionPrevField.value = Mathf.Clamp(onionPrev + 1, 0, 3); onionField.value = Mathf.Clamp(onionNext + 1, 0, 3); if (!onion) { onion = true; OnionChanged(); } break;
@@ -5688,7 +5678,6 @@ namespace Mori.Client
                 case "splitLayers": SplitLayersToFrames(); break;
                 case "cycleAlign": CycleAlign(); Say("정렬 방식: " + ALIGN[(int)alignMode]); break;
                 case "pin": Pin = !Pin; Refresh(); break;
-                case "freeze": Freeze = !Freeze; Refresh(); break;
                 case "help": helpBox.style.display = helpBox.resolvedStyle.display == DisplayStyle.None ? DisplayStyle.Flex : DisplayStyle.None; break;
             }
         }
@@ -5722,7 +5711,6 @@ namespace Mori.Client
             ("onionStyle", "어니언 보기 방식(윤곽선 · 명암 경계선 · 실루엣 · 단색 명암 · 예전 합성)", null, null), ("onionPos", "어니언 위에 · 아래에", null, null),
             ("onionViewPrev", "어니언 이전(빨강)만 보기", "Alpha3", null), ("onionViewNext", "어니언 다음(파랑)만 보기", "Alpha4", null),
             ("onionViewAll", "어니언 전부 보기", "Alpha5", null), ("onionHoldMode", "어니언 보기 키: 누르고 보기 · 계속 보기", "Alpha6", null),
-            ("boxes", "판정 보기", null, null),
             ("#", "재생 · 프레임", null, null),
             ("play", "재생 · 정지(누른 채 끌면 손)", "Space", null), ("loop", "반복 · 한 번만", null, null),
             ("prevFrame", "이전 프레임", "LeftArrow", "Comma"), ("nextFrame", "다음 프레임", "RightArrow", "Period"), ("firstFrame", "첫 프레임", null, null), ("lastFrame", "마지막 프레임", null, null),
@@ -5741,7 +5729,7 @@ namespace Mori.Client
             ("renameLayer", "레이어 이름 바꾸기", null, null), ("splitLayers", "레이어 → 프레임 나누기", null, null),
             ("alignLayer", "레이어 자동 정렬", null, null), ("cycleAlign", "정렬 방식 바꾸기(원본 · 발밑 · 몸통)", null, null),
             ("#", "결투 · 미리보기", null, null),
-            ("pin", "캐릭터가 이 동작 고정", null, null), ("freeze", "결투 멈춤", null, null),
+            ("pin", "캐릭터가 이 동작 고정", null, null),
         };
         static readonly string[] MODS = { "Alt", "Ctrl", "Shift" };
 

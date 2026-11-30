@@ -18,8 +18,6 @@ namespace Mori.Client
     {
         readonly VisualElement root, head, keyList, transport, body;
         readonly Timeline tl;
-        readonly Func<StageWorld> world;
-        readonly Func<StageField> field;
         readonly Func<bool> playing;
         string key = FxKeys.ALL[0].key;
         FxCard card;
@@ -45,7 +43,7 @@ namespace Mori.Client
         readonly List<(string card, string tp, string tj)> undo = new List<(string, string, string)>(), redo = new List<(string, string, string)>();
         string tweakSys = "";       // 빠른 조율: 고른 파티클 시스템("" = 전체)
         static string clipCard, clipTrack;      // 복사 · 붙여넣기(순간 사이)
-        bool showPresets, showPost;
+        bool showPresets;
         string presetName = "";
         (string card, string tp, string tj)? abA, abB;
         bool showA;
@@ -78,9 +76,9 @@ namespace Mori.Client
         Vector2 previewDir = Vector2.zero;      // 0 = 순간마다 기본(바라보는 쪽)
         static readonly string[] COLORS = { "FFFFFF", "FFE27A", "FF9A3C", "FF5A5A", "FF7AD9", "B07CFF", "7FD6FF", "6FD08C", "000000" };
 
-        public CardPanel(VisualElement parent, Func<StageWorld> world, Func<StageField> field, Func<bool> playing)
+        public CardPanel(VisualElement parent, Func<bool> playing)
         {
-            this.world = world; this.field = field; this.playing = playing;
+            this.playing = playing;
             root = new VisualElement(); root.AddToClassList("ws-chain"); parent.Add(root);
             // 2026/11/30 : 실제 전투 화면 미리보기 상태(어디서 끊겼는지) 한 줄
             realLbl = new Label(""); realLbl.AddToClassList("ae-note"); realLbl.style.whiteSpace = WhiteSpace.Normal;
@@ -191,16 +189,15 @@ namespace Mori.Client
         /// <summary>on = 이 칸이 보이는 중. 보일 때만 미리보기 재생 · 캐릭터 시간 맞추기.</summary>
         public void Tick(bool on, float dt)
         {
-            var w = world(); var f = field();
             // 2026/11/30 : 미리보기가 실제 전투 화면이면 실제 게임 연출 재생기 · 실제 캐릭터 자리로 재생한다(RealFx)
             bool real = RealFx.Enabled;
             var d = Dir();
             if (run != null && d != runDir) { runDir?.Stop(run); run = null; }      // 재생기가 바뀌면(실제 ↔ 킷) 새로 튼다
             runDir = d;
             MoriFx.FxCtx ctx = default;
-            bool hasCtx = real ? RealFx.TryCtx(key, out ctx) : w != null;
+            bool hasCtx = real && RealFx.TryCtx(key, out ctx);     // 2026/11/30 정리 2묶음: 미리보기는 늘 실제 게임(킷 결투장 없음)
             bool runActive = real && RealFx.RunActive;
-            bool live = on && d != null && hasCtx && (real || f != null) && !playing() && !runActive;
+            bool live = on && d != null && hasCtx && !playing() && !runActive;
             realRow.style.display = real && on && RealFx.Runner != null ? DisplayStyle.Flex : DisplayStyle.None;
             if (real && on) TickRunRow();
             if (real && on && runActive) SetRealMsg("실제로 해 보기 중 — 실제 플레이 그대로 보여요(되감기는 없어요). 끝나면 다시 멈춰요.");
@@ -216,7 +213,7 @@ namespace Mori.Client
             else SetRealMsg(null);
             if (!live)
             {
-                if (active) { StopRun(); StageField.ForceHeroMs = -1; RealFx.HeroArt = null; }
+                if (active) { StopRun(); RealFx.HeroArt = null; }
                 RealFx.MomentOn = false;
                 momentRow.style.display = DisplayStyle.None;
                 momentLbl.style.display = DisplayStyle.None;
@@ -228,7 +225,6 @@ namespace Mori.Client
             if (seenLib != PrefabLib.Version || seenArt != ArtLib.Version) Rebuild();
             if (seenStore != FxCardStore.Version && !saved) { var c = FxCardStore.Get(key); if (c != null) Load(key); else seenStore = FxCardStore.Version; }
 
-            if (!real) ctx = FxTest.Ctx(w, key);
             if (previewDir != Vector2.zero)
             {
                 ctx.dir = previewDir;
@@ -281,14 +277,7 @@ namespace Mori.Client
                 }
             }
             // 캐릭터 그림: 카드의 미리보기 애니메이션을 카드 시간(히트스톱 반영)에 맞춰
-            if (!string.IsNullOrEmpty(card.preview) && ArtLib.Get(card.preview) != null)
-            {
-                StageField.ForceHero = card.preview;
-                StageField.ForceHeroMs = FxDirector.SlowedTime(card, t, HeroOwner) * 1000f;
-                // 실제 전투 화면: 오버레이가 실제 플레이어 스프라이트에 입힌다(플레이어 쪽 순간만)
-                RealFx.HeroArt = null;      // 실제 전투 화면은 ‘순간 전체 미리보기’ 가 메인 클립으로 그린다(OverlayMoment)
-            }
-            else { StageField.ForceHeroMs = -1; RealFx.HeroArt = null; }
+            RealFx.HeroArt = null;      // 실제 전투 화면은 ‘순간 전체 미리보기’ 가 메인 클립으로 그린다(OverlayMoment)
             // 순간 전체 미리보기: 메인 애니메이션 · 메인 이펙트 · 판정 · 전진을 카드 시간(히트스톱 반영)에 맞춰 실제 캐릭터 위에
             RealFx.MomentOn = real;
             RealFx.MomentKey = key;
@@ -304,7 +293,6 @@ namespace Mori.Client
             StopRun();
             running = false;
             active = false;
-            StageField.ForceHeroMs = -1;
             RealFx.HeroArt = null;
             RealFx.MomentOn = false;
         }
@@ -468,7 +456,7 @@ namespace Mori.Client
         }
 
         /// <summary>미리보기 재생기: 실제 전투 화면이면 실제 게임 연출 재생기, 아니면 킷 결투장 재생기</summary>
-        MoriFx.FxDirector Dir() => RealFx.Enabled ? RealFx.Director : field()?.Fx.Dir;
+        MoriFx.FxDirector Dir() => RealFx.Enabled ? RealFx.Director : null;
 
         void Seek(float sec)
         {
@@ -532,12 +520,10 @@ namespace Mori.Client
                 Snap(); card.tracks = c.tracks; card.length = c.length; if (string.IsNullOrEmpty(card.preview)) card.preview = c.preview; sel = card.tracks.Count > 0 ? 0 : -1; Commit();
             }, "복사한 카드의 트랙 · 길이로 바꿈(되돌리기 가능)");
             On(Btn(head, "프리셋", () => { showPresets = !showPresets; Rebuild(); }, "이름 붙여 저장해 둔 카드 · 지금 카드를 프리셋으로 저장"), showPresets);
-            if (!RealFx.Enabled) On(Btn(head, "화면 기본값", () => { showPost = !showPost; Rebuild(); }, "후처리 기본값: 빛 번짐 · 비네트 · 색수차 · 채도(모든 화면 공통, post.json)"), showPost);
             if (saved) Btn(head, "카드 지우기", () => { Snap(); FxCardStore.Delete(key); saved = false; card.tracks.Clear(); sel = -1; seenStore = FxCardStore.Version; if (run != null) Dir()?.Refresh(run); Rebuild(); },
                 "이 순간의 카드 파일을 지움(되돌리기로 살릴 수 있음) · 지우면 ‘프리팹’ 칸 연결이 대신 쓰임");
 
             if (showPresets) Presets();
-            if (showPost && !RealFx.Enabled) PostPanel();
             if (showKeys) KeyGroups();
 
             // 재생 단추
@@ -926,7 +912,6 @@ namespace Mori.Client
                 if (!bakeArm) { bakeArm = true; bakeMsg = null; Rebuild(); return; }
                 bakeArm = false;
                 bakeMsg = FxTweaks.BakeToPrefab(prefab);
-                field()?.Fx.Forget(prefab);
                 StopRun();
                 undo.Clear(); redo.Clear();
                 Rebuild();
@@ -1210,66 +1195,6 @@ namespace Mori.Client
         static void On(Button b, bool on) => b.EnableInClassList("ae-btn--on", on);
         static void Lbl(VisualElement p, string t) { var l = new Label(t); l.AddToClassList("ae-k"); p.Add(l); }
         static void Note(VisualElement p, string t) { var l = new Label(t); l.AddToClassList("ae-note"); p.Add(l); }
-
-        // ───────── 화면 기본값(후처리) ─────────
-        void PostPanel()
-        {
-            var P = PostSettings.F;
-            var row = new VisualElement(); row.AddToClassList("ae-wrap"); keyList.Add(row);
-            var tl0 = new Label("화면 기본값(후처리)"); tl0.AddToClassList("ae-sec"); row.Add(tl0);
-            On(Btn(row, P.on ? "후처리: 켬" : "후처리: 끔", () => { P.on = !P.on; PostSettings.Save(); Rebuild(); }, "끄면 빛 번짐 · 화면 효과 트랙(색수차 · 블러 · 충격파 · 색 보정 · 기울기)이 안 보임(가벼움)"), P.on);
-            On(Btn(row, P.flipY ? "중심 위아래: 뒤집음" : "중심 위아래: 그대로", () => { P.flipY = !P.flipY; PostSettings.Save(); Rebuild(); }, "충격파 · 블러 중심이 위아래 반대 자리에 보이면 바꾸기(그래픽 장치에 따라)"), P.flipY);
-            void Save() { PostSettings.Save(); }
-
-            // MFS 화면(URP): 게임과 같은 카메라 설정 · 볼륨 · 글로벌 라이트 2D
-            var mr = new VisualElement(); mr.AddToClassList("ae-wrap"); keyList.Add(mr);
-            Lbl(mr, "MFS 화면");
-            if (!PrefabFx.UrpAvailable) Lbl(mr, "(이 프로젝트는 URP 가 아니라 쓸 수 없어요)");
-            else
-            {
-                On(Btn(mr, P.mfs ? "URP 카메라: 켬" : "URP 카메라: 끔", () => { P.mfs = !P.mfs; PostSettings.Save(); Rebuild(); },
-                    "켬 = 결투 그림 + 이펙트를 장면의 Main Camera 와 같은 URP 설정으로 그림 → 게임의 글로벌 볼륨 · 글로벌 라이트 2D 가 게임과 같은 코드로 먹음"), P.mfs);
-                On(Btn(mr, P.volume ? "볼륨: 켬" : "볼륨: 끔", () => { P.volume = !P.volume; PostSettings.Save(); Rebuild(); }, "게임의 볼륨(Bloom · 톤매핑 · 컬러 그레이딩) 켜고 끄기 — 비교용"), P.volume);
-                On(Btn(mr, P.stageFlip ? "무대 위아래: 뒤집음" : "무대 위아래: 그대로", () => { P.stageFlip = !P.stageFlip; PostSettings.Save(); Rebuild(); }, "URP 카메라를 켰을 때 결투 그림이 위아래 거꾸로 보이면 바꾸기(그래픽 장치에 따라)"), P.stageFlip);
-                Btn(mr, "색 진단", () =>
-                {
-                    var f = field();
-                    string rep = f?.Fx != null ? f.Fx.Diagnose() : "미리보기가 아직 없어요.";
-                    Debug.Log("[Mori 색 진단]\n" + rep);
-                    GUIUtility.systemCopyBuffer = rep;                                  // 길어서 창에서 잘려도 통째로 붙여넣을 수 있게
-                    string file = null;
-                    try { file = System.IO.Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.Desktop), "mori-color-diag.txt"); System.IO.File.WriteAllText(file, rep); } catch { file = null; }
-                    Dialog.Info("색 진단", "결과를 클립보드에 복사했어요 — 채팅창에 Ctrl+V 로 붙여 넣으면 돼요."
-                        + (file != null ? "\n파일로도 저장했어요: 바탕화면 mori-color-diag.txt" : "")
-                        + "\n\n" + (rep.Length > 900 ? rep.Substring(0, 900) + " …(이하 생략 — 붙여넣기 · 파일에 전부 있어요)" : rep));
-                }, "게임 카메라 · 볼륨(Global/Local) · 재생 중인 이펙트의 재질 · 정렬 레이어 · 비추는 글로벌 라이트를 보여 줌 — 게임과 색이 다를 때 원인 찾기");
-                On(Btn(mr, P.light ? "글로벌 라이트: 켬" : "글로벌 라이트: 끔", () => { P.light = !P.light; PostSettings.Save(); Rebuild(); }, "켬 = 무대(캐릭터 · 배경)가 게임의 라이트 2D 를 받음 / 끔 = 원래 밝기"), P.light);
-                var lr = new VisualElement(); lr.AddToClassList("ae-wrap"); keyList.Add(lr);
-                Lbl(lr, "무대(캐릭터) 정렬 레이어");
-                foreach (var l in SortingLayer.layers)
-                {
-                    string nm = l.name; bool lit = PrefabFx.LitByGlobal(nm);
-                    var b = Btn(lr, lit ? nm + " · 빛" : nm, () => { P.charLayer = nm; PostSettings.Save(); Rebuild(); },
-                        lit ? "글로벌 라이트 2D 가 비추는 레이어(· 빛)" : "글로벌 라이트 2D 가 비추지 않는 레이어 — 글로벌 라이트를 켜면 새까맣게 나와요");
-                    On(b, PrefabFx.CharLayer == nm);
-                }
-                Btn(lr, "자동", () => { P.charLayer = ""; PostSettings.Save(); Rebuild(); }, "글로벌 라이트 2D 가 비추는 레이어 중에서 자동으로(캐릭터 · 가운데 이름 먼저)");
-                if (P.light && !PrefabFx.LitByGlobal(PrefabFx.CharLayer))
-                    Note(keyList, $"‘{PrefabFx.CharLayer}’ 레이어는 글로벌 라이트 2D 가 비추지 않아 무대가 새까맣게 나와요 — ‘· 빛’ 이 붙은 레이어를 고르세요.");
-                var fr = new VisualElement(); fr.AddToClassList("ae-wrap"); keyList.Add(fr);
-                Lbl(fr, "킷 이펙트 정렬 레이어");
-                foreach (var l in SortingLayer.layers) { string nm = l.name; On(Btn(fr, nm, () => { P.fxLayer = nm; PostSettings.Save(); Rebuild(); }, "킷이 만드는 그림 · 잔상 · 조각 이펙트의 정렬 레이어(프리팹 이펙트는 프리팹 설정 그대로)"), PrefabFx.FxLayer == nm); }
-                if (P.mfs) Note(keyList, "URP 카메라가 켜져 있으면 빛 번짐 · 비네트 · 채도 · 기본 색수차는 게임 볼륨이 맡아요(아래 값은 URP 카메라를 끌 때만). 화면 효과 트랙(충격파 · 블러 · 빛 · 일렁임 등)은 그 위에 더해져요.");
-            }
-            Num(keyList, "빛 번짐 세기", () => P.bloom, v => P.bloom = Mathf.Clamp(v, 0, 5), 0.05f, false, Save);
-            Num(keyList, "빛 번짐 문턱(이 밝기부터 · 0 ~ 1)", () => P.threshold, v => P.threshold = Mathf.Clamp01(v), 0.02f, false, Save);
-            Num(keyList, "문턱 부드럽게", () => P.knee, v => P.knee = Mathf.Clamp(v, 0.01f, 1), 0.02f, false, Save);
-            Num(keyList, "빛 번짐 넓이(단계 1 ~ 8)", () => P.steps, v => P.steps = Mathf.Clamp(Mathf.RoundToInt(v), 1, 8), 1, true, Save);
-            Num(keyList, "가장자리 어둡게(0 ~ 1)", () => P.vignette, v => P.vignette = Mathf.Clamp01(v), 0.05f, false, Save);
-            Num(keyList, "기본 색수차(px)", () => P.chroma, v => P.chroma = Mathf.Clamp(v, 0, 20), 0.5f, false, Save);
-            Num(keyList, "기본 채도", () => P.sat, v => P.sat = Mathf.Clamp(v, 0, 2), 0.05f, false, Save);
-            Num(keyList, "후처리 해상도(0.25 ~ 1)", () => P.res, v => P.res = Mathf.Clamp(v, 0.25f, 1), 0.25f, false, Save);
-        }
 
         // ───────── 프리셋(이름 붙인 카드) ─────────
         static string PresetDir => System.IO.Path.Combine(ArtLib.Dir, "fx-presets");
@@ -1699,29 +1624,6 @@ namespace Mori.Client
                 }
                 drag = 0; changed = false; before = null;
             }
-        }
-    }
-
-    // 2026/11/30 정리 1묶음: 프리팹 탭(FxPanel.cs)을 지우면서 연출 탭이 쓰는 이 도우미만 여기로 옮김
-    /// <summary>작업실 시험 재생의 기준점: 순간 이름으로 쓰는 쪽 · 맞는 쪽 · 타격 지점을 그럴듯하게.</summary>
-    public static class FxTest
-    {
-        public static MoriFx.FxCtx Ctx(StageWorld w, string key)
-        {
-            bool hero = PrefabFx.HeroSide(key);
-            var self = hero ? (w.Hero.X, w.Hero.Y) : (w.Foe.X, w.Foe.Y);
-            var other = hero ? (w.Foe.X, w.Foe.Y) : (w.Hero.X, w.Hero.Y);
-            bool hitAt = key.StartsWith("counter.") || key.StartsWith("foe.hit") || key == "map.strike";
-            double hx = hitAt ? (self.Item1 + other.Item1) / 2 : self.Item1;
-            double hy = hitAt ? Math.Max(self.Item2, other.Item2) + 1 : self.Item2;
-            if (key.StartsWith("hero.hit.")) { var hb = w.Foe.Hurtbox; hx = hb.Cx; hy = hb.Cy; }          // 적중: 결투자 몸 가운데
-            else if (key.StartsWith("hero.slash") || key.StartsWith("hero.mech"))
-            {
-                var ab = w.Hero.AttackBox(Mathf.Clamp(key[key.Length - 1] - '0', 1, 3));                    // 휘두름: 공격 판정 가운데
-                hx = ab.Cx; hy = ab.Cy;
-            }
-            int face = hero ? w.Hero.Facing : w.Foe.Facing;
-            return PrefabFx.Ctx(w, hero, hx, hy, face);
         }
     }
 }

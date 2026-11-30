@@ -58,7 +58,10 @@
   **킷 기능을 지울 때는 무엇이 사라지는지(특히 연출 · 프리팹 · 그림 편집 기능)를 목록으로 보여 주고 사용자 확인을 받은 뒤에만 지운다.**
 - 2026/11/30 정리 1묶음(사용자 승인): 곡 · 노트 에디터(ChartEditor · EditorField · RhythmLook), F2 튜닝 패널 화면(TunePanel — 값 저장소는 TuneStore.cs 로 남김),
   킷 결투장 화면 정보(PreviewHud), 프리팹 탭(FxPanel — FxTest 는 CardPanel.cs 로 옮김), 작업실에 숨겨 둔 단추(확대 · 처음 위치로 · 저격수 · 쿨타임 없음 · 곡 · 배경 · 맵 · 표시 · 그림 내리기/배율)를 지웠다.
-  2묶음(킷 결투장 본체: Core/Fight · Core/Rhythm · StageDraw · StageSprites · StageWorld · StagePost 일부 · PrefabFx 재생기 · Audio · KeyBinds · ActInput · ChartStore, 연출 탭 화면 기본값/URP/색 진단, 편집기 판정 보기/결투 멈춤)는 다음에 목록 승인 뒤.
+  2묶음(사용자 승인, 2-1 · 2-2): 킷 자체 결투장을 통째로 지웠다 — Core/Fight · Core/Rhythm · Core/Common, StageDraw · StageSprites · StageWorld · FxField · StagePost(화면) · PrefabFx(킷 재생기),
+  킷 소리(Audio · AudioGuard) · 설정(GameSettings) · 조작 키(ActInput · KeyBinds) · 튜닝 값(TuneStore) · 곡(ChartStore) · 보스 실행표(BossScriptFiles), AnimFlow 의 캐릭터 흐름,
+  연출 탭의 화면 기본값(후처리 · URP 카메라 · 색 진단), 도트 편집기의 판정 보기 · 결투 멈춤. 남긴 것: PostSettings.cs(그림 크기 PPU), FxStores.cs(연출 카드 저장소 · 순간 이름표 · 예전 프리팹 연결 · PrefabFx.HeroSide).
+  작업실 미리보기는 늘 실제 게임(RealGameView · RealFx). 킷은 더 이상 게임의 프레임 설정(수직 동기화 · 프레임 상한)을 바꾸지 않는다.
 - 킷은 플레이를 시작하면 숨긴 채로 시작한다(F10 으로 연다).
 - 작업실 미리보기 칸 = 실제 전투 화면(`Tool/RealGameView.cs`): 메인 카메라 · 게임 화면 정보(BattleStageView) · IMGUI 표시를 화면 크기 텍스처로 받아 칸에 줄여 넣는다.
   메인 쪽 통로는 `InGame.Battle.ToolScreenTarget`(킷을 모름), 텍스처를 통로에 넣는 일은 오버레이(`DevOverlay.WatchKit`)가 한다. "게임 UI" 줄에서 화면 정보 · 표시 그림을 켜고 끈다.
