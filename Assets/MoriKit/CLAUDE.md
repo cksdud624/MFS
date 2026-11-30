@@ -61,6 +61,9 @@
   2묶음(사용자 승인, 2-1 · 2-2): 킷 자체 결투장을 통째로 지웠다 — Core/Fight · Core/Rhythm · Core/Common, StageDraw · StageSprites · StageWorld · FxField · StagePost(화면) · PrefabFx(킷 재생기),
   킷 소리(Audio · AudioGuard) · 설정(GameSettings) · 조작 키(ActInput · KeyBinds) · 튜닝 값(TuneStore) · 곡(ChartStore) · 보스 실행표(BossScriptFiles), AnimFlow 의 캐릭터 흐름,
   연출 탭의 화면 기본값(후처리 · URP 카메라 · 색 진단), 도트 편집기의 판정 보기 · 결투 멈춤. 남긴 것: PostSettings.cs(그림 크기 PPU), FxStores.cs(연출 카드 저장소 · 순간 이름표 · 예전 프리팹 연결 · PrefabFx.HeroSide).
+- 2026/11/30 정리 3 · 4: 스타일(MoriStage.uss)에서 안 쓰는 규칙 · 덮인 줄을 뺐고 MoriUI.uss 는 불러오지 않는다(새 클래스 이름은 다른 USS 와 겹치지 않게 머리말을 붙인다 — 예: ws- · fd- · wb-).
+  도트 편집기는 partial 로 나눴다: SpriteEditor.cs(필드 · 생성자 · 열고 닫기) + .FileWindow · .Menus · .Drawing · .Timeline · .Import · .Selection · .Export · .Keys.
+  **필드(특히 static 초기값)는 SpriteEditor.cs 한 곳에만 둔다** — partial 파일 사이 static 초기화 순서는 정해져 있지 않다.
   작업실 미리보기는 늘 실제 게임(RealGameView · RealFx). 킷은 더 이상 게임의 프레임 설정(수직 동기화 · 프레임 상한)을 바꾸지 않는다.
 - 킷은 플레이를 시작하면 숨긴 채로 시작한다(F10 으로 연다).
 - 작업실 미리보기 칸 = 실제 전투 화면(`Tool/RealGameView.cs`): 메인 카메라 · 게임 화면 정보(BattleStageView) · IMGUI 표시를 화면 크기 텍스처로 받아 칸에 줄여 넣는다.
