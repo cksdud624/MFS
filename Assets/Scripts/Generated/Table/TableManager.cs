@@ -13,6 +13,10 @@ namespace Generated.Table
 		public BossPatternRecord BossPatternRecord {get; private set;}
 		public CharacterRecord CharacterRecord {get; private set;}
 		public DialogueRecord DialogueRecord {get; private set;}
+		public FxCardRecord FxCardRecord {get; private set;}
+		public FxTrackRecord FxTrackRecord {get; private set;}
+		public FxTrackParamRecord FxTrackParamRecord {get; private set;}
+		public FxTweakRecord FxTweakRecord {get; private set;}
 		public MapRecord MapRecord {get; private set;}
 		public ObjectRecord ObjectRecord {get; private set;}
 		public QuestRecord QuestRecord {get; private set;}
@@ -41,6 +45,14 @@ namespace Generated.Table
 			await CharacterRecord.Init();
 			DialogueRecord = new ();
 			await DialogueRecord.Init();
+			FxCardRecord = new ();
+			await FxCardRecord.Init();
+			FxTrackRecord = new ();
+			await FxTrackRecord.Init();
+			FxTrackParamRecord = new ();
+			await FxTrackParamRecord.Init();
+			FxTweakRecord = new ();
+			await FxTweakRecord.Init();
 			MapRecord = new ();
 			await MapRecord.Init();
 			ObjectRecord = new ();

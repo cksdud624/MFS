@@ -302,7 +302,7 @@ namespace InGame.Input
                 {
                     ""name"": """",
                     ""id"": ""790048d1-749e-405a-b09a-075bbb9b9623"",
-                    ""path"": ""<Keyboard>/ctrl"",
+                    ""path"": ""<Keyboard>/z"",
                     ""interactions"": """",
                     ""processors"": """",
                     ""groups"": """",
@@ -313,7 +313,7 @@ namespace InGame.Input
                 {
                     ""name"": """",
                     ""id"": ""58c04546-4a7e-419b-b370-ae5826a4d6da"",
-                    ""path"": ""<Keyboard>/z"",
+                    ""path"": ""<Keyboard>/x"",
                     ""interactions"": """",
                     ""processors"": """",
                     ""groups"": """",

@@ -106,6 +106,11 @@ namespace InGame.Component
             var effectInstance = instance.AddComponent<EffectInstance>();
             effectInstance.Play(direction, duration, follow, ShouldFitDuration(effectType));
 
+            //mori-kit 연출 카드가 휘두르기 그림을 맡으면(UseKitSwingFx) 메인 이펙트는 판정만 들고 그림은 숨긴다.
+            //대시는 메인 이펙트가 대시 방향(8방향)으로 돌아서 나오므로 그대로 보인다 (킷 대시 카드는 방향을 받지 않는다)
+            if (UseKitSwingFx && _objectContext.Team == Team.Player && effectType is EffectType.Attack)
+                HideVisuals(instance);
+
             //공격 판정은 이펙트가 들고 다닌다. 이펙트가 사라지면 판정도 같이 사라진다
             if (attackType is not AttackType.None)
                 instance.AddComponent<AttackHitBox>().Init(_inGameContext, _objectContext, transform, attackType);
@@ -117,6 +122,13 @@ namespace InGame.Component
         #endregion
 
         #region Private
+        //이펙트의 그림(파티클 · 스프라이트)만 끈다. 판정 콜라이더는 그대로 둔다
+        private static void HideVisuals(GameObject instance)
+        {
+            foreach (var renderer in instance.GetComponentsInChildren<Renderer>(true))
+                renderer.enabled = false;
+        }
+
         /// <summary>이 오브젝트가 쓸 이펙트 프리팹을 전부 미리 받아둔다</summary>
         private async UniTask LoadPrefabs(ObjectData objectData)
         {

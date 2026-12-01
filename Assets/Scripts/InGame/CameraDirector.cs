@@ -71,7 +71,8 @@ namespace InGame
                 SetPosition(target);
                 return;
             }
-            Vector2 current = _camera.transform.position;
+            //흔들림으로 더해 둔 만큼 빼고 따라간다 (흔들림이 따라가기에 쌓이지 않게)
+            Vector2 current = (Vector2)_camera.transform.position - _appliedShake;
             SetPosition(Vector2.SmoothDamp(current, target, ref _followVelocity, CameraFollowSmoothTime));
         }
         #endregion
@@ -201,7 +202,28 @@ namespace InGame
         private Vector2 GetHalfView(float zoom)
             => GetHalfView(_camera.orthographic, _baseOrthographicSize, Mathf.Abs(_basePosition.z), _baseFieldOfView, _camera.aspect, zoom);
 
-        private void SetPosition(Vector2 position) => _camera.transform.position = new Vector3(position.x, position.y, _basePosition.z);
+        //타격감 흔들림(BattleFeel, mori-kit). 카메라 위치에 더해 둔 값
+        private Vector2 _appliedShake;
+        private void SetPosition(Vector2 position)
+        {
+            _appliedShake = GetShakeOffset();
+            position += _appliedShake;
+            _camera.transform.position = new Vector3(position.x, position.y, _basePosition.z);
+        }
+
+        /// <summary>
+        /// 이번 프레임의 흔들림을 월드 거리로 바꾼다. 흔들림은 화면 높이 1080px 기준의 px로 정해져 있어서(BattleContext.ShakePixels),
+        /// 지금 화면에 보이는 높이를 1080으로 나눈 값을 곱한다. 확대해도 화면에서 같은 크기로 흔들린다
+        /// </summary>
+        private Vector2 GetShakeOffset()
+        {
+            Vector2 pixels = _inGameContext.Battle.ShakePixels;
+            if (pixels == Vector2.zero) return Vector2.zero;
+            float unitsPerPixel = _camera.orthographic
+                ? _camera.orthographicSize * 2f / ShakeReferenceHeight
+                : 2f * Mathf.Abs(_camera.transform.position.z) * Mathf.Tan(_camera.fieldOfView * 0.5f * Mathf.Deg2Rad) / ShakeReferenceHeight;
+            return pixels * unitsPerPixel;
+        }
 
         private void ApplyZoom(float zoom)
         {

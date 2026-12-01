@@ -1,0 +1,17 @@
+Id	Name	Fps	Length	Preview	Preset
+string	string	int	int	string	bool
+counter.bounce	카운터 튕김(엇박)	60	40	hero-counter-crash	
+counter.crash	카운터 크래시	60	40	hero-counter	
+counter.crash.good	카운터 크래시 · 굿만(완벽하지 않은 크래시)	60	40		
+counter.crash.perfect	카운터 크래시 · 퍼펙트만	60	40		
+counter.success	카운터 성공	60	40	hero-counter	
+foe.damage	결투자 맞음	60	40		
+hero.counter	플레이어 카운터 자세	60	40	hero-counter	
+hero.dash	플레이어 대쉬	60	40	hero-dash	
+hero.hit.counter	카운터 공격 적중	60	40	hero-attack1	
+hero.hit.slash1	검기 1타 적중	60	40	hero-attack1	
+hero.hit.slash2	검기 2타 적중	60	40	hero-attack2	
+hero.hit.slash3	검기 3타 적중	60	40	hero-attack3	
+hero.slash1	플레이어 검기 1타	60	40	hero-attack1	
+hero.slash2	플레이어 검기 2타	60	40	hero-attack2	
+hero.slash3	플레이어 검기 3타	60	40	hero-attack3	

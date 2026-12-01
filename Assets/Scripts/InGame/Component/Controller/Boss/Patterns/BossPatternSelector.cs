@@ -41,6 +41,9 @@ namespace InGame.Component.Controller.Boss.Patterns
 
         public void ClearForcedPattern() => _forcedPattern = null;
 
+        /// <summary>다음에 반드시 할 패턴이 정해져 있는지 (결투자 마디가 비어 있을 때만 고른다)</summary>
+        public bool HasForcedPattern => _forcedPattern != null;
+
         /// <summary>
         /// context.Phase에서 지금 시작할 수 있는 패턴을 하나 고른다. 고를 것이 없으면 false.
         /// 고르기만 하고 쿨타임과 강제 지정은 바꾸지 않으므로, 실제로 시작할 때 MarkStarted를 부른다
@@ -76,6 +79,9 @@ namespace InGame.Component.Controller.Boss.Patterns
             //같은 패턴이 이어서 나오지 않게 하되, 후보가 하나뿐이면 그대로 쓴다
             if (_candidates.Count > 1)
                 _candidates.Remove(_lastPattern);
+            //피하기 패턴 다음에는 직접 치는 패턴만 (그런 후보가 없으면 그대로)
+            if (IsHazard(_lastPattern) && _candidates.Exists(candidate => !IsHazard(candidate)))
+                _candidates.RemoveAll(IsHazard);
 
             pattern = PickByWeight(_candidates);
             _candidates.Clear();
@@ -91,6 +97,10 @@ namespace InGame.Component.Controller.Boss.Patterns
             _lastPattern = pattern;
             pattern.MarkStarted(time);
         }
+
+        /// <summary>피하기 패턴인지 (위험물 · 탄 · 지형 · 맵 패턴, GameDefine.BossHazardPatterns)</summary>
+        public static bool IsHazard(BossPattern pattern)
+            => pattern is BossCommandPattern commandPattern && Common.GameDefine.BossHazardPatterns.Contains(commandPattern.Id);
         #endregion
 
         #region Private

@@ -34,6 +34,9 @@ namespace InGame.Object
         protected PhysicsController PhysicsController;
         protected ObjectStateController ObjectStateController;
         protected HurtBox HurtBox;
+        //플레이어만 가진다. 다른 오브젝트는 null
+        protected PlayerUltimate PlayerUltimate;
+        protected CounterPressStrike CounterPressStrike;
 
 #if UNITY_EDITOR
         //AI 캐릭터 공격 테스트용. 플레이 중 인스펙터에서 체크한 AI만 테스트 키(EditorTestKeys)로 공격한다
@@ -45,6 +48,10 @@ namespace InGame.Object
         public bool IsPlayer {get; protected set;}
         //Object 테이블 번호. 시나리오가 게임에 있는 대상을 넘겨받을 때 이 번호로 찾는다
         public long ObjectId => ObjectContext.ObjectData.Id;
+        //다른 오브젝트가 이 오브젝트의 상태를 볼 때 쓴다 (결투자가 플레이어의 빈틈을 본다)
+        public ObjectContext Context => ObjectContext;
+        //이 오브젝트의 입력 통로. 플레이어, AI와 같은 경로로 동작을 내야 하는 작업 도구가 쓴다
+        public InputContext ActionInput => InputContext;
         //진영. 생성할 때 스포너가 정한다
         public Team Team => ObjectContext.Team;
         //몸통 중심(콜라이더 중점). 원점은 발밑이라 카메라가 바라볼 곳처럼 몸을 가리킬 때는 이쪽을 쓴다
@@ -69,7 +76,7 @@ namespace InGame.Object
             InGameContext = inGameContext;
             IsPlayer = isPlayer;
             InputContext = new ();
-            ObjectContext = new(objectData, team);
+            ObjectContext = new(objectData, team, InGameContext.Battle);
             //같은 ID가 진영만 달리해서 나올 수 있으므로 하이어라키와 로그에서 구분되게 진영을 붙인다.
             //진영이 정해지는 곳이 여기라 스포너가 아니라 여기서 붙이고, 뒤이은 컴포넌트 Init 로그에도 반영되게 먼저 바꾼다
             name = $"{ObjectContext.Team}_{objectData.Id}";
@@ -99,6 +106,21 @@ namespace InGame.Object
             HurtBox = hurtBoxObject.AddComponent<HurtBox>();
             HurtBox.Init(InGameContext, ObjectContext);
 
+            //전투에 나온 오브젝트로 등록한다. 궁극기나 카운터 공격이 범위 안의 상대를 여기서 찾고, 연출이 따라갈 대상의 번호도 여기서 받는다.
+            //그래서 연출(FxBridge)보다 먼저 등록한다
+            InGameContext.Battle.RegisterFighter(ObjectContext, transform);
+            //mori-kit 연출(연출 카드 · 히트스톱 · 흔들림)을 이 오브젝트의 사건에 잇는다
+            gameObject.AddComponent<FxBridge>().Init(ObjectContext);
+            //플레이어만 가지는 전투 기능이다 (mori-kit 궁극기, 카운터를 누르면 받아내기와 따로 둘레를 한 번 치는 카운터 공격).
+            //내 공격이 닿은 사건(OnAttackLanded)을 연출도 같이 받는다. 연출이 먼저 받던 순서가 바뀌지 않게 연출 뒤에 붙인다
+            if (isPlayer)
+            {
+                PlayerUltimate = gameObject.AddComponent<PlayerUltimate>();
+                PlayerUltimate.Init(InputContext, ObjectContext);
+                CounterPressStrike = gameObject.AddComponent<CounterPressStrike>();
+                CounterPressStrike.Init(ObjectContext);
+            }
+
             ObjectContext.OnHpDepleted += HandleHpDepleted;
             ObjectContext.OnDeathEnd += HandleDeathEnd;
         }
@@ -115,6 +137,7 @@ namespace InGame.Object
             {
                 ObjectContext.OnHpDepleted -= HandleHpDepleted;
                 ObjectContext.OnDeathEnd -= HandleDeathEnd;
+                InGameContext.Battle.UnregisterFighter(ObjectContext);
             }
             State.Value = ObjectState.Destroyed;
             //R3의 ReactiveProperty는 Dispose해야 구독자에게 완료가 전달되고 구독이 정리된다.

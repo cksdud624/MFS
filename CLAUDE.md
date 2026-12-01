@@ -15,7 +15,7 @@ R3는 코어(`R3.dll`)를 NuGetForUnity로(`Assets/packages.config`, `Assets/Pac
 
 | 경로 | 역할 |
 |---|---|
-| `Common/` | 전역(`Global` 싱글톤), 씬 로더, `AssetManager`, `GameDefine`(상수/enum) |
+| `Common/` | 전역(`Global` 싱글톤), 씬 로더, `AssetManager`, `GameDefine`(상수/enum. 주제별 partial 파일: 기본, `.Combat`, `.Boss`, `.Battle`, `.Story`), `CombatTuning`(플레이 중에 맞추는 전투 수치 에셋) |
 | `Common/Template/` | `Singleton`, `StateMachine`/`IState`, `IUpdateable` 계열 인터페이스 |
 | `Common/Scene/` | `SceneLoader`가 씬을 넘기고 넘어가는 동안 로딩 화면으로 덮는다. 씬마다 시작점(`SceneLoadBase`를 상속한 `SceneLoadXxx`)을 하나 두고, 그 씬의 준비를 `InitScene`에서 끝까지 기다린다. `InitScene`이 끝나야 로딩 화면이 걷힌다 |
 | `Common/UI/` | 씬과 상관없이 쓰는 UI (`LoadingView`: 로딩 화면. 게임이 켜질 때 가장 먼저 만들어서 `SceneLoader` 아래에 두고 끝까지 쓴다) |
@@ -27,7 +27,9 @@ R3는 코어(`R3.dll`)를 NuGetForUnity로(`Assets/packages.config`, `Assets/Pac
 | `InGame/Component/` | 오브젝트에 붙는 기능 컴포넌트 (물리, 애니메이션, 이펙트, 판정) |
 | `InGame/Component/State/` | 오브젝트 FSM 상태 (`Ground`, `Air`, `Action`, `Damage`, `Event`, `Dead`). 뒤로 갈수록 높은 단계라 앞의 상태를 끊고 들어간다 |
 | `InGame/Component/Controller/` | 플레이어/AI 컨트롤러, AI 상태. `ControllerBossAI`는 `ControllerAI`를 상속해서 행동 상태 머신만 보스의 것으로 바꾼다. 모든 보스가 이 하나를 쓴다 |
-| `InGame/Component/Controller/Boss/` | 보스 AI의 큰 상태(`Intro`, `Idle`, `Pattern`, `Groggy`, `PhaseTransition`, `Dead`), 보스의 설계(`BossDefinition`)와 그것을 표에서 만드는 `BossFactory`. 아래 "보스전" 참고 |
+| `InGame/Component/Controller/Boss/` | 보스의 설계(`BossDefinition`)와 그것을 표에서 만드는 `BossFactory`. 아래 "보스전" 참고 |
+| `InGame/Component/Controller/Boss/States/` | 보스 AI의 큰 상태(`Intro`, `Idle`, `Pattern`, `Groggy`, `PhaseTransition`, `Dead`) |
+| `InGame/Component/Controller/Boss/Planning/` | 다음 패턴을 정하는 쪽: `BossBrain`(상황을 보고 끼어드는 반응), `BossTacticPlanner`(확률 작전), `BossBarPlanner`(페이즈 테마와 마디 순서) |
 | `InGame/Component/Controller/Boss/Patterns/` | 패턴 실행 객체(`BossPattern`, 표에서 만든 `BossCommandPattern`), 패턴 설계(`BossPatternDefinition`, `BossPatternSettings`), 고르기(`BossPatternSelector`, `BossPatternContext`) |
 | `InGame/Component/Controller/Boss/Commands/` | 보스 커맨드(패턴을 이루는 동작) 하나당 클래스 하나. `BossCommand`를 상속하고 `BossCommandFactory`에 이름을 등록한다. Param1~2를 어떻게 쓰는지는 각 클래스 summary에 적는다 |
 | `InGame/Story/` | 인게임 흐름. `StoryPlayer`가 퀘스트를 번호 순으로 실행하고, `StoryValidator`가 실행 전에 표 전체를 검사해 `StoryBook`을 만든다. 월드에 세운 대상은 `StoryContext`가 들고, `TalkPlayer`가 일반 대화를, `DialoguePlayer`가 대사를 띄운다. `StoryHudPresenter`가 지금 띄울 퀘스트 안내와 목표/대화 아이콘을 정한다 |
@@ -36,11 +38,18 @@ R3는 코어(`R3.dll`)를 NuGetForUnity로(`Assets/packages.config`, `Assets/Pac
 | `InGame/Story/Quest/Steps/` | 퀘스트(목표, 시나리오 재생, 보스전) 명령 하나당 클래스 하나. `QuestStepFactory`에 이름을 등록한다. 새 명령은 시나리오/퀘스트 모두 `StoryStep`을 상속해서 `Parse`(칸 형식), `Validate`(앞뒤 정합성), `Run`을 구현하고, 시작/종료/목표 명령이면 `Kind`를 다시 정한다. Actor와 Param1~2를 어떻게 쓰는지는 각 클래스 summary에 적는다 |
 | `InGame/UI/` | UI 뷰 (`DialogueView`: 말하는 캐릭터의 머리 위를 따라다니는 말풍선, `ScreenFadeView`, `MarkerView`: 대상이나 지점 위의 아이콘, `QuestView`: 왼쪽 위의 퀘스트 안내, `BossView`: 위쪽 가운데의 보스 체력바). 프리팹은 `Editor/UIPrefabBuilder`의 메뉴(UI > Build All UI)가 코드로 조립해서 `AddressableAssets/UI/`에 저장한다. 레이아웃은 프리팹이 아니라 빌더 코드를 고친다 |
 | `InGame/Battle/` | 전투 진행. 보스와 관련된 것은 모두 `BossBattleController`가 맡는다: 스테이지(`StartStage`: 세워진 플레이어를 넘겨받아, 플레이어가 선 Zone을 보스 스테이지로 삼고 그 Zone에 보스를 세운다), 시작(`Begin`: `BossFactory`로 Boss 표들에서 그 보스의 `BossDefinition`을 만들고, 보스의 컨트롤러를 `ControllerBossAI`로 붙이거나 바꿔서(`ObjectBase.ReplaceController`) 설계를 넣은 뒤, 보스가 선 Zone을 잠그고 `Engage`를 부른다), 진행(보스 체력바 `BossView`를 띄운다), 끝(보스가 쓰러지면 잠금을 풀고 체력바를 숨긴다). 이야기의 `Boss` 명령도 `StoryContext`를 거쳐 이것을 쓴다 |
+| `InGame/Battle/Beat/` | 박자 시계(`BattleBeat`), 박 맞추기(`BeatSync`), 리듬 프레이즈 상태 |
+| `InGame/Battle/Hazard/` | 보스 패턴이 만드는 위험물과 지형(기둥, 레이저, 유도탄, 솟는 지형, 피아노 건반, 큰 스킬 결정, 압축 패턴 그림). 만들 때 Context를 받아 Init한다 |
+| `InGame/Battle/Feel/` | 타격감(히트스톱, 흔들림, 섬광), 효과음과 합성음, 예고 표식. `GameController`가 만들고 `BattleContext`의 요청 이벤트를 듣는다 |
+| `InGame/Battle/View/` | 전투 화면 정보(체력바, 배너, 불꽃 효과, HUD). 지금은 UI Toolkit과 IMGUI로 그린다(uGUI 프리팹으로 옮길 예정) |
 | `InGame/World/` | 맵과 Zone. `ZoneLayout`이 Map/Zone 표로 격자 배치를 만들고 로컬↔월드 좌표를 바꾼다. `ZoneStreamer`가 플레이어 주변 Zone과 시나리오의 무대 Zone만 불러두고(보스전이 벌어지는 Zone은 잠근다), `IZoneLoader`(지금은 `PrefabZoneLoader`)가 Zone 내용물을 불러오고 내린다 |
 | `InGame/CameraDirector.cs` | 게임 카메라를 움직이는 유일한 곳. 평소에는 플레이어를 따라가고, 연출(시나리오 Zoom, 대화 확대) 동안에는 바라볼 곳으로 옮긴다. 화면은 Zone 밖을 보여주지 않는다. 씬 카메라의 처음 화각을 배율 1로 본다 |
 | `Generated/Table/` | **자동 생성 코드. 직접 고치지 않는다** (`Custom/` 폴더의 partial만 손으로 작성) |
 | `Editor/` | 에디터 툴 (`TableUpdater`, `StoryValidatorMenu`, `DefaultSceneSetter`, `UIPrefabBuilder`, `TableBytes`: 생성된 `.bytes`를 Play 없이 읽는다, `TestMenu`: 테스트 설정을 켜고 끄는 상단 메뉴 Test). 네임스페이스 없이 둔다 |
 | `Editor/StoryTool/` | 시나리오 툴 (메뉴 Story > Story Tool, 네임스페이스 `StoryTool`). 아래 "시나리오 툴" 참고 |
+| `InGame/Fx/` | 연출 재생기(`FxPlayer`. 오브젝트마다 붙는 `Component/FxBridge`가 사건을 보고 카드를 튼다)와 연출 카드(`FxCard`: 한 순간에 함께 터지는 이펙트, 그림, 히트스톱, 흔들림 등의 시간표). 카드는 표에서 읽는다(`FxCardTable`, 아래 "연출 카드") |
+| `Kit/` | 에디터 전용 작업 도구 "킷" (네임스페이스 `Kit.*`, 파일 전체가 `#if UNITY_EDITOR`). `Kit/Tool`: 작업실, 도트 편집기, 연출 탭. `Kit/Overlay`: 게임 화면 위 작업 오버레이(패턴 실행, 판정 보기, 수치 조절). `Kit/Core/Art`: PSD와 시트 읽기. 게임 코드(`InGame`, `Common`)는 `Kit`을 쓰지 않는다(`Editor/KitTool/MainKitRefCheck`가 확인한다) |
+| `Editor/KitTool/` | 킷 메뉴와 가져오기 설정 (네임스페이스 `KitTool`) |
 
 ## 코딩 컨벤션
 
@@ -60,6 +69,10 @@ R3는 코어(`R3.dll`)를 NuGetForUnity로(`Assets/packages.config`, `Assets/Pac
   준비가 끝나기 전에 구독하면 반쯤 만들어진 상태에서 핸들러가 불릴 수 있다.
 - 붙어 있으면 쓰고 없으면 붙이는 컴포넌트는 `if (!TryGetComponent(out _xxx)) _xxx = gameObject.AddComponent<Xxx>();`로 쓴다.
 - 레이어는 `GameDefine.TryGetLayer(...)`로 찾는다. 없을 때 에러 로그는 여기서 남기므로 부르는 쪽은 없을 때 어떻게 할지만 정한다.
+- 게임 에셋은 모두 `Assets/AddressableAssets` 아래에 두고 Addressables(`AssetManager`)로 읽는다. 주소는 전체 경로이고 `GameDefine`의 `AssetPath…`로 적는다.
+  폴더째 읽을 때는 `AssetManager.LoadAllAsync`(그 폴더로 시작하는 주소를 모두), 씬이 내려갈 때는 `ReleaseFolder`로 한 번에 놓는다. `Resources`는 쓰지 않는다(서드파티 설정만 남아 있다).
+  처음부터 바로 있어야 하는 것(연출 재생기, 전투 수치)은 `GameController.Init`이 오브젝트를 만들기 전에 기다려서 읽는다.
+  스크립트 폴더와 `Kit` 폴더에는 게임이 읽는 에셋을 두지 않는다. `Kit`은 에디터 전용이라 자기 스타일 파일을 `AssetDatabase`로 읽는다(`Resources`에 두면 빌드에 들어간다).
 - 컴포넌트끼리는 서로 직접 참조하지 않고 `ObjectContext`를 거친다.
   상태를 바꿀 때는 `SetXxx(...)`를 부르고, `SetXxx`가 값을 갱신하고 `OnXxxChanged` 이벤트를 쏜다.
 - 이벤트 구독은 `Init`/`OnEnter`에서 하고 해제는 `OnDestroy`/`OnExit`에서 짝을 맞춰 한다. 구독을 추가했으면 해제도 반드시 함께 추가한다.
@@ -110,14 +123,19 @@ R3는 코어(`R3.dll`)를 NuGetForUnity로(`Assets/packages.config`, `Assets/Pac
 
 ### 에디터 전용 코드
 - 테스트/디버그 코드는 `#if UNITY_EDITOR`로 감싸서 빌드에 들어가지 않게 한다. `using`도 같이 감싼다.
-- 테스트 단축키는 `Common/Test/EditorTestKeys.cs` 한 곳에 모은다. 게임 조작 키(이동 WASD/방향키, 점프 Alt, 대시 Space와 Shift, 공격 Ctrl, 카운터 Z, 상호작용 F)와 겹치지 않게 고른다. 키를 추가할 때는 static 이벤트를 하나 만들고 `TestKeys` 배열에 한 줄 추가한다.
+- 테스트 단축키는 `Common/Test/EditorTestKeys.cs` 한 곳에 모은다. 게임 조작 키(이동 WASD/방향키, 점프 Alt, 대시 Space와 Shift, 공격 Z, 카운터 X, 상호작용 F, 궁극기 C, 다시 하기 R)와 겹치지 않게 고른다. 키를 추가할 때는 static 이벤트를 하나 만들고 `TestKeys` 배열에 한 줄 추가한다.
   반응하는 쪽은 그 이벤트를 구독/해제한다.
+  - 보스 테스트 키는 ` (숫자 1 왼쪽)를 누른 채로 쓴다: ` + 숫자(1~9, 0) 그 보스의 패턴을 표 번호순으로 바로 실행(페이즈와 상관없이 늘 같은 번호), ` + L 번호표를 콘솔에, ` + N 다음 페이즈로, ` + C 압축 그림 조절 창(작업 오버레이).
+    `를 누른 동안은 숫자 테스트 키가 나가지 않는다. 보스 쪽은 `ControllerBossAI`의 Editor region(`GetTestPatterns`, `RunTestPattern`, `SkipPhaseForTest`)이 받는다.
+  - 다른 도구가 키보드로 글을 입력받는 동안은 `EditorTestKeys.Suspended`를 켜서 테스트 키를 멈춘다.
 - Play를 시작할 때의 조건을 바꾸는 테스트 설정은 `Common/Test/EditorTestSettings.cs`에 모으고, 상단 메뉴 **Test**(`Editor/TestMenu.cs`)에서 체크로 켜고 끈다.
   값은 EditorPrefs에 남는다(이 PC에만 저장되고 레포에 올라가지 않는다). 설정을 추가할 때는 `EditorTestSettings`에 값을 만들고 `TestMenu`에 메뉴 항목과 체크 표시 함수를 한 쌍 추가한다.
   - **Test > Start At Boss Battle** : 켜고 Play하면 타이틀을 건너뛰고(`Global.Load`), 이야기를 보스전(`Boss` 명령)이 있는 첫 퀘스트부터 시작한다(`StoryPlayer.FindTestStart`).
     플레이어는 보스가 설 자리에서 `BossBattleStartDistance`만큼 떨어진 Zone 안쪽에 선다. 앞 퀘스트가 세웠을 다른 대상은 월드에 없다.
     지금 Main은 이야기를 돌리지 않으므로 타이틀을 건너뛰는 것만 의미가 있다.
 - 판정 범위 같은 시각 디버그는 `OnDrawGizmos`를 `#if UNITY_EDITOR`로 감싸서 쓴다.
+  패턴과 위험물이 Physics2D로 직접 맞히는 판정(겹침 상자, 원)은 맞히기 직전에 `HitShapeLog.Box`/`Circle`로 남긴다. 작업 오버레이의 판정 보기가 그린다(에디터에서만 컴파일된다).
+- 작업 도구가 전투를 들여다보거나 멈출 때는 `InGame/Battle/BattleToolLink`(전투 화면을 텍스처로, 전투 UI 숨기기, 빠르기 배율)를 거친다. 아무도 값을 넣지 않으면 평소와 같다.
 - 입력은 새 Input System만 쓴다. `UnityEngine.Input`(구 입력)은 쓰지 않는다.
 
 ## 테이블 (데이터)
@@ -258,10 +276,34 @@ mori-kit의 결투(Duel)를 옮기는 중이다. **큰 상태는 FSM, 패턴은 
   체력바 수는 `SetDefinition`이 Boss 표의 `PhaseCount`로 정한다(`ObjectContext.SetPhaseCount`). 페이즈 번호는 체력바가 넘어갈 때 `ObjectContext`가 올리고, 보스 AI는 그 알림을 받아 전환 상태로 간다.
   전환 중에는 `ObjectContext.SetInvincible`로 맞지 않는다.
 - 메뉴 **Test > Start At Boss Battle** : 체크하고 Play하면 타이틀과 앞 퀘스트를 건너뛰고 바로 보스전으로 들어간다.
+- **전투 수치 에셋:** 플레이 중에 바꿔 보며 맞추는 수치(카운터 거리와 경직, 넉백, 맞은 뒤 무적, 낙뢰와 회전 레이저 위력)는 `Common/CombatTuning`(`Assets/AddressableAssets/Setting/CombatTuning.asset`. `GameController`가 읽어 건다)에 있다.
+  `GameDefine`의 같은 이름이 이 값을 돌려주므로 쓰는 쪽은 `GameDefine`만 본다. 작업 오버레이의 수치 조절 창이나 인스펙터에서 바꾸면 바로 반영된다. 칸을 더할 때는 `GameDefine`에 같은 이름의 프로퍼티를 둔다.
+- **페이즈 첫 패턴:** 페이즈에 들어가면 `GameDefine.BossPhaseOpeningPatterns`의 패턴을 상황과 상관없이 차례대로 낸 뒤 마디를 처음부터 센다(`BossBarPlanner`).
+- **압축 패턴 그림:** 압축 패턴(162)에서 결투자가 옮겨 갈 때 고화질 그림(`Assets/AddressableAssets/Boss/HiRes/CompressFront`, `CompressBack`)이 화면을 가로지르고(`BossHiResSweep`), 그동안 몸은 숨겨 도착 구석에 둔다.
+  위치, 크기, 밝기, 속도, 사이클마다 근경/원경은 설정 에셋 `BossCompressSweepSettings`(`Assets/AddressableAssets/Setting/CompressSweepSettings.asset`. `BossBattleController`가 읽어 건다)에서 고친다. 그림이 없으면 몸을 키우고 줄이며 날아간다.
+  이 패턴 동안 결투자는 맞지 않고 지형을 통과한다. `Boss/HiRes/` 아래 그림은 `Editor/BossHiResTextureImport`가 큰 크기 그대로 가져온다.
 - **옮긴 것:** 거리 재기와 패턴 고르기, 패턴(베기, 2연격, 3연격, 바닥 쓸기, 돌진, 카운터 자세, 물러나 돌진, 다가가기. 1004 결투자), 예고, 페이즈 전환(무적과 멈춤).
 - **mori-kit에서 옮길 것:** 연타에 받아치기(밀쳐내기 `6`), 경직이 풀린 뒤의 회피(대시 커맨드), 페이즈마다 빨라지기와 공격력 오르기, 곧 나갈 공격 범위 미리 보기(`SetAttackPreview`),
   에너지탄, 내려찍기, 맵 패턴(미사일, 낙뢰, 레이저, 장벽), 넉백과 월 바운스, 카운터 크래시, 빈틈 찌르기와 습관 읽기, 구석 탈출, 페이즈 전환 때의 플레이어 회복.
   mori-kit의 박(곡의 박자에 맞추는 진행, 리듬 판정)은 옮기지 않는다. 보스의 시간은 초로 잰다.
+
+### 연출 카드 (FxCard, FxTrack, FxTrackParam, FxTweak)
+
+연출 카드는 킷의 연출 탭이 만들고 고친다. 손으로 고치기보다 킷에서 고치는 것을 기본으로 한다.
+
+| 표 | 칸 |
+|---|---|
+| `FxCard.tsv` | `Id`(순간 이름. `hero.slash1`, `counter.success` …. 게임이 이 이름으로 튼다), `Name`, `Fps`, `Length`(프레임), `Preview`(작업실 미리보기 동작), `Preset`(연출 탭의 프리셋. Id가 `preset.`으로 시작하고 게임은 올리지 않는다) |
+| `FxTrack.tsv` | `Id`(`카드#00`부터. 번호 순이 트랙 순서), `Card`, 그 밖의 칸은 `FxTrack` 클래스의 필드 이름(첫 글자 대문자) |
+| `FxTrackParam.tsv` | 트랙의 셰이더 값 곡선. `Id`(`트랙#00`), `Track`, `FxParam` 필드 |
+| `FxTweak.tsv` | 이펙트 프리팹의 빠른 조율(작업실에서만 입힌다). `Id`(`프리팹#00`), `Prefab`, `FxTweakSys` 필드 |
+
+- 칸 이름은 클래스 필드에서 나온다(`InGame.Fx.FxCardTable`). 필드를 더하면 킷이 다음 저장 때 칸을 더한다.
+- 0, false, 빈 문자열인 칸만 비운다. 기본값이 0이 아닌 필드(`Scale` 1 등)는 쓰지 않는 종류의 트랙이어도 값이 적혀 있다.
+- 킷은 tsv를 직접 읽고 고칠 때마다 표 전체를 다시 쓴다. Play 중에 고친 것은 바로 게임에 보이고, Update Table은 Play가 끝난 뒤 저절로 돈다(`Kit/Tool/KitTableFile`).
+- 게임은 연출 재생기를 처음 만들 때 표의 카드를 올린다(`FxBridge` → `FxCardTable.Load`).
+- 그림 트랙과 메인 클립의 스프라이트는 `Assets/Art/Sprite/Character/(그림 이름)/`에 있다. 킷의 원본 PSD와 작업 데이터는 `Assets/.Kit`(에셋으로 가져오지 않는다)에 있다.
+- 캐릭터 그림은 스프라이트 아틀라스로 묶는다: `Assets/Art/Sprite/Character.spriteatlasv2`(Character 폴더 전체. 킷이 새 그림을 내보내면 저절로 들어간다), `Rika.spriteatlasv2`(Rika 시트 4장. 1002, 1003과 1004의 임시 클립). 도트라 Point 필터, 무압축, 회전 없음이다.
 
 ### 상태 효과 (StatusEffect, StatusModifier)
 

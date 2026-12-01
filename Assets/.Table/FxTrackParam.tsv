@@ -1,0 +1,4 @@
+Id	Track	Name	From	To	Curve	Pts
+string	string	string	float	float	string	string
+hero.slash2#00#00	hero.slash2#00	_Erode		1	custom	0,0;0.55,0;1,1
+hero.slash3#00#00	hero.slash3#00			1	custom	0,0;0.55,0;1,1

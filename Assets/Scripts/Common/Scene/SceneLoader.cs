@@ -52,6 +52,19 @@ namespace Common.Scene
 
         public void LoadScene<T>(SceneType sceneType, T sceneParameter) => Load(sceneType, sceneParameter);
 
+        /// <summary>
+        /// 지금 씬을 처음부터 다시 연다 (같은 씬은 LoadScene이 막으므로 따로 둔다). 넘겨받았던 씬 인자는 그대로 쓴다.
+        /// 보스전을 끝낸 뒤 다시 하기에 쓴다
+        /// </summary>
+        public void ReloadScene()
+        {
+            if (_loadingView != null)
+                _loadingView.Show();
+            string sceneName = SceneManager.GetActiveScene().name;
+            SceneManager.LoadScene(sceneName, LoadSceneMode.Single);
+            Debug.Log($"{sceneName} scene is reloaded");
+        }
+
         public void SetCurrentScene<T>(SceneLoadBase sceneLoadBase) where T : class
         {
             if (_sceneParameter is not T parameter)

@@ -45,6 +45,24 @@ namespace InGame.Component.Controller
         #endregion
 
         #region LifeCycle
+        //궁극기와 다시 하기는 입력 설정에 아직 칸이 없어서 키(GameDefine의 UltimateKey, RestartKey)를 여기서 바로 읽어 넘긴다.
+        //키보드를 직접 읽는 곳은 여기 하나로 둔다
+        //입력 설정(PlayerInputAction)에 칸을 만들면 그쪽으로 옮긴다
+        private void Update()
+        {
+            //떼어낸 컨트롤러는 프레임 끝에 파괴되므로 그 사이에는 입력을 내지 않는다
+            if (_inputAction == null) return;
+            var keyboard = Keyboard.current;
+            if (keyboard == null) return;
+
+            //다시 하기는 캐릭터 동작이 아니라 게임 흐름에 대한 요청이라 InGameContext로 보낸다 (Interact와 같다).
+            //플레이어가 쓰러진 뒤에도, 강제 제어 중에도 받는다
+            if (keyboard[RestartKey].wasPressedThisFrame)
+                InGameContext.NotifyRestart();
+            if (!IsSuspended && keyboard[UltimateKey].wasPressedThisFrame)
+                InputContext.NotifyUltimate();
+        }
+
         private void OnDestroy()
         {
             Dispose();

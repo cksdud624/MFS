@@ -18,13 +18,16 @@ namespace InGame.Context
         public bool IsCounterAttack { get; }
         //카운터 대기로 받아낼 수 있는지. 반격은 받아낼 수 없다
         public bool Counterable => !IsCounterAttack;
+        //맞은 쪽을 날려 보내는 가로 속도(초당 칸). 0이면 날리지 않는다. 반격만 날린다 (GameDefine.CounterKnockbackSpeed)
+        public float Knockback { get; }
 
-        public AttackHit(AttackType type, int power, float stagger, bool isCounterAttack)
+        public AttackHit(AttackType type, int power, float stagger, bool isCounterAttack, float knockback = 0f)
         {
             Type = type;
             Power = power;
             Stagger = stagger;
             IsCounterAttack = isCounterAttack;
+            Knockback = knockback;
         }
     }
 }

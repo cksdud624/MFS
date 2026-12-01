@@ -1,0 +1,27 @@
+/* 공통 버튼(타이틀·설정·메뉴·확인 창) */
+.mb { background-color: #2B3139; border-width: 1px; border-color: #3B4350; border-radius: 9px; color: #EAECEF; font-size: 14px; -unity-font-style: bold; padding: 8px 16px; min-height: 36px; margin: 0; white-space: nowrap; flex-shrink: 0; transition: background-color 0.15s, border-color 0.15s; }
+.mb:hover { background-color: #363C45; border-color: #4A5260; }
+.mb:disabled { opacity: 0.4; }
+.mb--gold { background-color: #F0B90B; border-color: #F0B90B; color: #14120A; }
+.mb--gold:hover { background-color: #FCD535; border-color: #FCD535; }
+.mb--danger { background-color: rgba(0,0,0,0); border-color: #C42F45; color: #FF6B81; }
+.mb--danger:hover { background-color: #3A1219; }
+.mb--ghost { background-color: rgba(0,0,0,0); border-color: rgba(0,0,0,0); color: #B7BDC6; }
+.mb--ghost:hover { background-color: #2B3139; color: #EAECEF; }
+/* ───────── 확인 창 ───────── */
+.dg-dim { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background-color: rgba(0,0,0,0.62); align-items: center; justify-content: center; }
+.dg-box { width: 440px; max-width: 92%; background-color: #1E2329; border-width: 1px; border-color: #3B4350; border-radius: 16px; padding: 24px 26px 20px 26px; scale: 0.96 0.96; opacity: 0; transition: scale 0.18s ease-out, opacity 0.18s ease-out; }
+.dg-box--in { scale: 1 1; opacity: 1; }
+.dg-t { font-size: 19px; -unity-font-style: bold; color: #EAECEF; margin-bottom: 10px; white-space: normal; }
+.dg-b { font-size: 14px; color: #B7BDC6; margin-bottom: 18px; white-space: normal; }
+.dg-in { margin: 0 0 6px 0; }
+.dg-in .unity-base-text-field__input, .dg-in .unity-text-field__input { background-color: #1C2333; border-width: 1px; border-color: #7C8AA8; border-radius: 9px; color: #FFFFFF; font-size: 16px; padding: 9px 12px; min-height: 40px; --unity-cursor-color: #FFFFFF; --unity-selection-color: rgba(240,185,11,0.35); }
+.dg-in:focus .unity-base-text-field__input, .dg-in:focus .unity-text-field__input { border-color: #F0B90B; }
+.dg-err { font-size: 13px; color: #FF6B81; min-height: 18px; margin-bottom: 8px; white-space: normal; }
+.dg-btns { flex-direction: row; justify-content: flex-end; }
+.dg-btns > * { margin-left: 10px; }
+/* 입력 창의 빠른 선택 칩(예: 차트 저장 → 이벤트 고르기) */
+.dg-pk-t { font-size: 12px; -unity-font-style: bold; color: #FCD535; margin-bottom: 8px; white-space: normal; }
+.dg-pk { flex-direction: row; flex-wrap: wrap; margin-bottom: 14px; }
+.dg-chip { min-height: 32px; padding: 6px 12px; margin: 0 6px 6px 0; font-size: 13px; background-color: #0B0E11; border-color: #474D57; color: #EAECEF; }
+.dg-chip:hover { background-color: #2B2410; border-color: #F0B90B; color: #FCD535; }

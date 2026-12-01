@@ -35,5 +35,11 @@ namespace InGame.Context
         public event Action OnCounter;
         public void NotifyCounter() => OnCounter?.Invoke();
         #endregion
+
+        #region Ultimate
+        //궁극기 버튼. 게이지가 찼는지는 받는 쪽(PlayerUltimate)이 본다
+        public event Action OnUltimate;
+        public void NotifyUltimate() => OnUltimate?.Invoke();
+        #endregion
     }
 }

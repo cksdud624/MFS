@@ -11,6 +11,8 @@ namespace InGame.Context
     {
         #region Fields
         public ObjectBase Player { get; private set; }
+        //전투 전체가 같이 쓰는 상태와 이벤트 (박자, 타격감, 소리, 화면, 위험물). 전투가 없을 때도 늘 있다
+        public BattleContext Battle { get; } = new();
 
         //피격 판정 콜라이더와 그 판정을 가진 오브젝트.
         //공격 판정은 여기 등록된 콜라이더만 맞은 것으로 보고, 주인을 찾아 진영을 가린다.
@@ -22,6 +24,8 @@ namespace InGame.Context
         public event Action OnInteract;
         //OnInteract보다 먼저 받는 쪽 (일반 대화). 대사 넘기기나 말 걸기 목표가 이 입력을 받기 전의 상태로 판단해야 한다
         public event Action OnInteractFirst;
+        //플레이어가 다시 하기를 눌렀다. Interact처럼 게임 흐름에 대한 요청이라 여기로 받는다. 지금 다시 할 수 있는지는 받는 쪽(GameController)이 본다
+        public event Action OnRestart;
 
         //쓰러지는 모션까지 끝난 오브젝트. 생성한 쪽(스포너)이 받아서 목록에서 빼고 없앤다.
         //오브젝트가 스스로 파괴하면 스포너의 목록에 파괴된 참조가 남는다
@@ -40,6 +44,8 @@ namespace InGame.Context
             => _hurtBoxes.TryGetValue(collider, out owner);
 
         public void NotifyObjectDefeated(ObjectBase target) => OnObjectDefeated?.Invoke(target);
+
+        public void NotifyRestart() => OnRestart?.Invoke();
 
         public void NotifyInteract()
         {

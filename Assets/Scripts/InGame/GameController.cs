@@ -4,7 +4,10 @@ using Common.Scene.Parameter;
 using Cysharp.Threading.Tasks;
 using Generated.Table;
 using InGame.Battle;
+using InGame.Battle.Feel;
+using InGame.Battle.View;
 using InGame.Context;
+using InGame.Fx;
 using InGame.Object;
 using InGame.World;
 using UnityEngine;
@@ -28,17 +31,25 @@ namespace InGame
         private CameraDirector _cameraDirector;
         //보스전. 이벤트 구독과 Zone 잠금, 체력바 프리팹을 씬이 내려갈 때 거둔다
         private BossBattleController _bossBattle;
+        //보스나 플레이어가 쓰러져서 다시 하기(R)를 받을 수 있는지
+        private bool _canRestart;
         #endregion
 
         #region Init
         public async UniTask Init(SceneParameterMain sceneParameterMain)
         {
             _inGameContext = new();
+            //보스나 플레이어가 쓰러지면 다시 하기를 받는다
+            _inGameContext.OnObjectDefeated += HandleObjectDefeated;
+            _inGameContext.OnRestart += HandleRestart;
             _objectSpawner = gameObject.AddComponent<ObjectSpawner>();
             _objectSpawner.Init(_inGameContext);
 
             var tableManager = Global.Instance.TableManager;
             var cancellationToken = this.GetCancellationTokenOnDestroy();
+            var assets = Global.Instance.AssetManager;
+            //전투 수치는 GameDefine의 상수 자리에서 바로 읽히므로 무엇보다 먼저 건다
+            CombatTuning.SetCurrent(await assets.LoadAssetAsync<CombatTuning>(AssetPathCombatTuning));
 
             //맵은 Zone 프리팹을 격자에 이어 붙여 만든다. 표가 틀리면 에러만 남기고 맞는 Zone으로 진행한다
             ZoneLayout.TryBuild(tableManager.MapRecord.GetAllRecord(), tableManager.ZoneRecord.GetAllRecord(), out var zoneLayout);
@@ -47,10 +58,14 @@ namespace InGame
                 _inGameContext, Camera.main, cancellationToken);
             //카메라는 Zone 끝을 넘어 보여주지 않으므로 Zone 배치와 지금 맵을 받는다
             _cameraDirector = CreateCameraDirector(zoneLayout);
+            //전투의 화면, 소리, 타격감. 플레이어와 보스가 Init하면서 내는 요청(화면이 따라갈 대상 등)을 놓치지 않게 그보다 먼저 만든다
+            await CreateBattleViews(assets, tableManager);
 
             //플레이어와 보스가 선 뒤에 Init을 끝낸다. Init이 끝나면 로딩 화면이 걷히므로, 먼저 끝내면 아무도 없는 맵이 보인다
             var player = await SpawnPlayer(zoneLayout, tableManager, cancellationToken);
             if (player == null) return;
+            //플레이어는 쓰러져도 사라지지 않고 Hp가 0이 된 것만 알린다. 그때 다시 하기를 받는다
+            player.Context.OnHpDepleted += HandlePlayerDown;
 
             _bossBattle = new BossBattleController();
             await _bossBattle.Init(_inGameContext, zoneLayout, _zoneStreamer);
@@ -61,10 +76,49 @@ namespace InGame
         #region LifeCycle
         private void OnDestroy()
         {
+            if (_inGameContext != null)
+            {
+                _inGameContext.OnObjectDefeated -= HandleObjectDefeated;
+                _inGameContext.OnRestart -= HandleRestart;
+                if (_inGameContext.Player != null) _inGameContext.Player.Context.OnHpDepleted -= HandlePlayerDown;
+            }
             //잠근 Zone을 풀어야 하므로 Zone보다 먼저 거둔다
             _bossBattle?.Dispose();
             _zoneStreamer?.Dispose();
             _cameraDirector?.Dispose();
+            if (Global.Instance != null)
+            {
+                FxPlayerLoader.Release(Global.Instance.AssetManager);
+                Global.Instance.AssetManager.ReleaseAsset(AssetPathCombatTuning);
+            }
+        }
+        #endregion
+
+        #region Event Handlers
+        //다시 하기 입력(R. ControllerPlayer가 읽어서 넘긴다). 보스나 플레이어가 쓰러진 뒤에만 받아서 씬을 처음부터 다시 연다
+        //(플레이어 · 보스 · 맵이 모두 처음 상태로)
+        private void HandleRestart()
+        {
+            if (!_canRestart) return;
+            _canRestart = false;
+            _inGameContext.Battle.HideBanner();
+            Global.Instance.SceneLoader.ReloadScene();
+        }
+
+        //쓰러지는 모션이 끝난 뒤에 온다. 보스를 쓰러뜨리면 다시 하기 안내를 띄운다
+        private void HandleObjectDefeated(ObjectBase target)
+        {
+            if (ReferenceEquals(target, null) || _canRestart) return;
+            if (target.IsPlayer || target.Context == null || !target.Context.IsBoss) return;
+            _canRestart = true;
+            _inGameContext.Battle.RequestBanner("K.O.", "R 키를 누르면 다시 시작", RestartBannerDuration, false);
+        }
+
+        private void HandlePlayerDown()
+        {
+            if (_canRestart) return;
+            _canRestart = true;
+            _inGameContext.Battle.RequestBanner("패배", "R 키를 누르면 다시 시작", RestartBannerDuration, true);
         }
         #endregion
 
@@ -90,6 +144,30 @@ namespace InGame
             if (_inGameContext.Player == null)
                 Debug.LogError($"Player ({PlayerObjectId}) could not be spawned.");
             return _inGameContext.Player;
+        }
+
+        /// <summary>
+        /// 전투의 요청(BattleContext)을 받아서 그리고 트는 쪽을 만든다. 이 오브젝트의 자식으로 두어서 씬과 같이 내려간다.
+        /// 연출 재생기도 여기서 만든다. 오브젝트의 FxBridge가 Init에서 재생기를 찾으므로 플레이어와 보스보다 먼저 만든다
+        /// </summary>
+        private async UniTask CreateBattleViews(AssetManager assets, TableManager tableManager)
+        {
+            var battle = _inGameContext.Battle;
+            await FxPlayerLoader.Create(assets, tableManager);
+            //전투 빠르기(Time.timeScale)를 쥐고 있어서 가장 먼저 만든다
+            CreateChild<BattleFeel>("BattleFeel").Init(battle);
+            CreateChild<BattleSfx>("BattleSfx").Init(battle);
+            //화면 판이 떠 있으면 예고와 글자, 박 점을 그 판이 그린다. BattleCues와 BattleHud가 그것을 보고 자기 그림을 건너뛰므로 판을 먼저 만든다
+            await CreateChild<BattleStageView>("BattleStageView").Init(battle, assets);
+            CreateChild<BattleCues>("BattleCues").Init(battle);
+            CreateChild<BattleHud>("BattleHud").Init(battle);
+        }
+
+        private T CreateChild<T>(string childName) where T : MonoBehaviour
+        {
+            var child = new GameObject(childName);
+            child.transform.SetParent(transform, false);
+            return child.AddComponent<T>();
         }
 
         private CameraDirector CreateCameraDirector(ZoneLayout zoneLayout)

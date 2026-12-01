@@ -162,6 +162,8 @@ namespace InGame.Component
                 (Vector2)transform.position + _objectContext.ColliderOffset, other.bounds.center);
             //이 판정은 단계가 끝나면 같이 꺼지므로 지금 하고 있는 행동이 곧 판정을 낸 공격이다
             bool isCounterAttack = _objectContext.ActionType is ActionType.CounterAttack;
+            //mori-kit: 카운터 성공 · 크래시는 결과가 정해지는 순간 CounterRules가 바로 적용한다. 반격 휘두르기는 연출이라 다시 때리지 않는다
+            if (isCounterAttack) return;
 
             for (int i = 0; i < _activeColliders.Count; i++)
             {
@@ -178,9 +180,21 @@ namespace InGame.Component
 
                 //이 판정은 지금 나가는 공격의 것이라 위력과 경직 시간, 카운터로 받아낼 수 있는지(반격은 받아낼 수 없다)를 지금 공격에서 읽는다
                 int hpBefore = target.Hp;
+                target.SetIncomingAttacker((Vector2)transform.position + _objectContext.ColliderOffset);
                 var damageResult = target.RequestDamage(attackerSide, _objectContext.GetAttackHit(attackType));
                 Debug.Log($"[{_objectContext.Team}] {name} hit [{target.Team}] {other.transform.root.name} "
                           + $"({attackType}, {damageResult}, 피해 {hpBefore - target.Hp}, Hp {target.Hp}/{target.MaxHp}, 경직 {target.StaggerDuration:0.##}초)");
+                _objectContext.NotifyAttackLanded(target, damageResult, other.bounds.center);
+                //상대가 카운터로 받아냈다: 카운터 성공의 결과(경직 · 넉백 · 데미지)를 바로 받는다 (mori-kit)
+                if (damageResult == DamageResult.Countered) InGame.Battle.CounterRules.OnCountered(_objectContext, target);
+                //카운터 크래시: 내 반격이 상대의 카운터 대기와 부딪쳤다. 나도 반대쪽으로 튕겨 나가고 이 판정은 거둔다
+                if (damageResult == DamageResult.Crashed)
+                {
+                    _objectContext.RequestCrash(attackerSide == Direction.Left ? Direction.Right : Direction.Left);
+                    CloseHitBoxes(attackType);
+                    i = -1;
+                    continue;
+                }
                 //카운터에 받아내졌거나 무적이라 맞지 않았으면 히트로 세지 않는다
                 if (damageResult != DamageResult.Hit) continue;
 

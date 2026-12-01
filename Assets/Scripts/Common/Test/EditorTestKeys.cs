@@ -27,6 +27,22 @@ namespace Common.Test
         public static event Action OnToggleStaggerImmune;
         //공격력 증가 걸기. 캐릭터가 구독하고 플레이어만 반응한다. 누를 때마다 겹친다
         public static event Action OnAddAttackBuff;
+        //박 맞추기(BeatSync) 켜기/끄기 (켠 것과 끈 것의 손맛을 비교할 때). 전투 화면(BattleStageView)이 구독한다
+        public static event Action OnToggleBeatSync;
+        //박 맞추기 수치(마지막 타격과 넉백 기록)를 화면 아래에 띄우기/숨기기. 전투 화면(BattleStageView)이 구독한다
+        public static event Action OnToggleBeatSyncReadout;
+        //보스 패턴 바로 실행. ` (숫자 1 왼쪽 키)를 누른 채 숫자 1~9 · 0 = 그 보스 패턴의 1~10번째 (표 번호순, 페이즈와 상관없이 늘 같은 번호). 보스(ControllerBossAI)가 구독한다.
+        //Alt는 게임의 점프 키라 같이 점프가 나가고, Ctrl은 에디터 단축키(Ctrl+숫자, Ctrl+N)와 겹쳐서 `를 쓴다. 패턴은 표에서 읽으므로 다른 보스도 그대로 쓴다
+        public static event Action<int> OnForceBossPattern;
+        //보스 패턴 번호표를 콘솔에 찍기 (` + L). 보스가 구독한다
+        public static event Action OnListBossPatterns;
+        //보스를 다음 페이즈로 넘기기 (` + N). 체력바 하나를 비워 평소처럼 페이즈 전환이 일어난다. 보스가 구독한다
+        public static event Action OnSkipBossPhase;
+        //압축 패턴 그림 조절 창 열기/닫기 (` + C). 작업 오버레이가 구독한다
+        public static event Action OnToggleCompressPanel;
+
+        //테스트 키를 잠시 멈췄는지. 다른 도구가 키보드로 글을 입력받는 동안(작업 오버레이의 입력 칸 등) 켜고, 끝나면 끈다
+        public static bool Suspended { get; set; }
 
         //빠르게 켰을 때의 이동 속도 배율
         public const float FastMoveMultiplier = 10f;
@@ -43,6 +59,14 @@ namespace Common.Test
             (Key.Digit2, "플레이어 이동 속도 빠르게 켜기/끄기", () => OnToggleFastMove?.Invoke()),
             (Key.Digit3, "경직 면역 켜기/끄기 (플레이어와 적 모두)", () => OnToggleStaggerImmune?.Invoke()),
             (Key.Digit4, "플레이어 공격력 증가 걸기 (10초, 3번까지 겹침)", () => OnAddAttackBuff?.Invoke()),
+            (Key.F8, "박 맞추기 켜기/끄기", () => OnToggleBeatSync?.Invoke()),
+            (Key.F9, "박 맞추기 수치 표시 켜기/끄기", () => OnToggleBeatSyncReadout?.Invoke()),
+        };
+
+        //`와 같이 누르는 보스 패턴 키. 0은 10번째다
+        private static readonly Key[] BossPatternKeys =
+        {
+            Key.Digit1, Key.Digit2, Key.Digit3, Key.Digit4, Key.Digit5, Key.Digit6, Key.Digit7, Key.Digit8, Key.Digit9, Key.Digit0,
         };
 
         //누르고 있는 동안만 켜지는 테스트 키 목록. 누를 때 true, 뗄 때 false를 보낸다
@@ -58,6 +82,20 @@ namespace Common.Test
         {
             var keyboard = Keyboard.current;
             if (keyboard == null) return;
+            //멈춘 동안에도 누르고 있던 키를 뗀 것은 알린다. 알리지 않으면 퀵이동이 켜진 채 남는다
+            if (Suspended)
+            {
+                foreach (var holdKey in HoldKeys)
+                    if (keyboard[holdKey.key].wasReleasedThisFrame) holdKey.action(false);
+                return;
+            }
+
+            //`를 누른 동안은 숫자, L, N, C가 보스 테스트 키다. 숫자 테스트 키는 같이 나가지 않는다
+            if (keyboard.backquoteKey.isPressed)
+            {
+                HandleBossKeys(keyboard);
+                return;
+            }
 
             foreach (var testKey in TestKeys)
             {
@@ -81,6 +119,25 @@ namespace Common.Test
                     holdKey.action(false);
                 }
             }
+        }
+        #endregion
+
+        #region Private
+        private static void HandleBossKeys(Keyboard keyboard)
+        {
+            for (int i = 0; i < BossPatternKeys.Length; i++)
+            {
+                if (!keyboard[BossPatternKeys[i]].wasPressedThisFrame) continue;
+                Debug.Log($"[테스트 키] `+{(i + 1) % 10} : 보스 패턴 {i + 1}번째 바로 실행");
+                OnForceBossPattern?.Invoke(i);
+            }
+            if (keyboard.lKey.wasPressedThisFrame) OnListBossPatterns?.Invoke();
+            if (keyboard.nKey.wasPressedThisFrame)
+            {
+                Debug.Log("[테스트 키] `+N : 보스 다음 페이즈로");
+                OnSkipBossPhase?.Invoke();
+            }
+            if (keyboard.cKey.wasPressedThisFrame) OnToggleCompressPanel?.Invoke();
         }
         #endregion
     }

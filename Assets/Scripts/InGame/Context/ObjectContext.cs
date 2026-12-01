@@ -21,8 +21,9 @@ namespace InGame.Context
     public class ObjectContext
     {
         #region Init
-        public ObjectContext(ObjectData objectData, Team team)
+        public ObjectContext(ObjectData objectData, Team team, BattleContext battle)
         {
+            Battle = battle;
             //오브젝트 타입은 테이블 데이터에서 결정한다
             ObjectType = objectData.IsCharacter ? ObjectType.Character : ObjectType.Object;
             ObjectData = objectData;
@@ -55,6 +56,8 @@ namespace InGame.Context
         #endregion
 
         #region Data
+        //전투 전체가 같이 쓰는 상태와 이벤트. 이 오브젝트의 컴포넌트가 박자, 타격감, 소리, 화면에 닿을 때 거친다
+        public BattleContext Battle { get; }
         public ObjectType ObjectType { get; private set; }
         public Team Team { get; private set; }
 
@@ -147,6 +150,17 @@ namespace InGame.Context
         }
 
         /// <summary>
+        /// 공격 한 타가 시작될 때 방향을 다시 잡는다 (mori-kit: 콤보 도중에도 다음 타는 누르고 있는 방향으로 휘두른다).
+        /// 공격 중 잠금을 이때만 건너뛴다. 피격 중에는 돌리지 않는다
+        /// </summary>
+        public void AimAttack(Direction direction)
+        {
+            if (IsDamaged || Direction == direction) return;
+            Direction = direction;
+            OnDirectionChanged?.Invoke(direction);
+        }
+
+        /// <summary>
         /// 오른쪽을 보는 기준으로 적은 오프셋을 지금 보는 방향에 맞춰 뒤집는다.
         /// 테이블 값은 전부 오른쪽 기준으로 적으므로 쓰는 쪽에서 부호를 따지지 않는다
         /// </summary>
@@ -210,6 +224,27 @@ namespace InGame.Context
         public void RequestAirJump(float directionX) => OnAirJump?.Invoke(directionX);
 
         //땅에 있는지
+        //지금 세로 속도. 몸(PhysicsController)이 매 물리 스텝 남긴다. 공중 모션(Fly → Fall)을 고를 때 본다
+        public float VelocityY { get; private set; }
+        //지금 발 위치. 몸(PhysicsController)이 매 물리 스텝 남긴다 (근접 카운터 거리를 잴 때 쓴다)
+        public Vector2 Position { get; private set; }
+        public void SetPosition(Vector2 position) => Position = position;
+        //지금 들어오는 공격을 낸 쪽의 몸 가운데. 판정이 RequestDamage 바로 전에 알려준다
+        public Vector2 IncomingAttackerPosition { get; private set; }
+        public void SetIncomingAttacker(Vector2 position)
+        {
+            IncomingAttackerPosition = position;
+            IncomingAttackerTime = Time.time;
+        }
+        //IncomingAttackerPosition을 받은 시각 (넉백 방향을 정할 때 오래된 위치는 쓰지 않는다)
+        public float IncomingAttackerTime { get; private set; } = float.NegativeInfinity;
+        //이번 카운터가 근접 카운터였는지 (받아낼 때 상대가 NearCounterDistance 안). 반격의 경직을 늘린다
+        public bool IsNearCounter { get; private set; }
+        public void SetNearCounter(bool near) => IsNearCounter = near;
+        //굳는 시간을 직접 정한다 (카운터 크래시처럼 맞지 않고 굳을 때)
+        public void SetStaggerDuration(float seconds) => StaggerDuration = Mathf.Max(0f, seconds);
+        public void SetVelocityY(float velocityY) => VelocityY = velocityY;
+
         public bool IsGrounded { get; private set; } = true;
         public event Action<bool> OnGroundedChanged;
         public void SetGrounded(bool grounded)
@@ -295,7 +330,18 @@ namespace InGame.Context
                     break;
                 }
             }
-            return new AttackHit(attackType, damage + GetAttack(attackType), stagger, ActionType is ActionType.CounterAttack);
+            bool counterAttack = ActionType is ActionType.CounterAttack;
+            //카운터 성공 보상 (mori-kit): 플레이어의 반격은 최소 CounterSuccessStun만큼 굳히고, 근접 카운터면 더 굳힌다
+            if (counterAttack && Team == Team.Player)
+                stagger = Mathf.Max(stagger, GameDefine.CounterSuccessStun + (IsNearCounter ? GameDefine.NearCounterStunBonus : 0f));
+            //정박 공격(박에 맞춰 시작한 공격)은 위력이 오른다. 플레이어만 (보스는 늘 박에 맞춰 치므로 따로 올리지 않는다)
+            //박 맞추기(BeatSync)가 켜져 있으면 정박에 가까운 만큼 부드럽게 오른다
+            if (Team == Team.Player && Battle.BeatSync.Enabled)
+                damage = Mathf.RoundToInt(damage * Battle.BeatSync.PowerMultiplier(BeatCloseness));
+            else if (Team == Team.Player && IsOnBeatAttack)
+                damage = Mathf.RoundToInt(damage * GameDefine.OnBeatPowerMultiplier);
+            //반격은 맞은 쪽을 날려 보낸다 (넉백. 벽에 부딪히면 월 바운스)
+            return new AttackHit(attackType, damage + GetAttack(attackType), stagger, counterAttack, counterAttack ? GameDefine.CounterKnockbackSpeed : 0f);
         }
 
         //공격의 전진. 공격은 제자리에 묶어두지만, 전진이 적힌 공격(AttackCommand 표의 AdvanceDistance)은 그 단계가 시작될 때
@@ -309,12 +355,69 @@ namespace InGame.Context
         public void StartAttack()
         {
             IsAttackHit = false;
+            _attackStartTime = Time.time;
             OnAttackStart?.Invoke();
+        }
+
+        //지금 공격 단계가 시작된 시각(초). 정박 공격인지 볼 때 쓴다
+        private float _attackStartTime = float.NegativeInfinity;
+        //지금 공격 단계가 정박에 시작했는지 (mori-kit 결투의 박 판정). 플레이어의 정박 공격은 위력이 오른다
+        public bool IsOnBeatAttack => Battle.Beat.IsOnBeat(_attackStartTime);
+
+        //박 맞추기 (BeatSync): 이번 타격이 붙은 격자 시각(Time.time, 음수면 붙지 않음)과 누른 시각의 정확도(0 ~ 1).
+        //맞는 소리를 격자 시각에 예약하고, 데미지 · 히트스톱 진하기를 정확도로 정한다
+        public float BeatHitTime { get; private set; } = -1f;
+        public float BeatCloseness { get; private set; }
+        public void SetBeatHit(float hitTime, float closeness)
+        {
+            BeatHitTime = hitTime;
+            BeatCloseness = closeness;
+        }
+
+        //애니메이션 재생 속도 배율 (1 = 그대로). 박 맞추기가 휘두르기를 아주 조금 늦출 때 쓴다
+        public float AnimationSpeed { get; private set; } = 1f;
+        public void SetAnimationSpeed(float speed) => AnimationSpeed = speed;
+
+        //다음에 트는 모션 하나를 이 시간(초)에 맞춰 빠르게 재생한다 (공중 점프 모션). 0이면 원래 속도. AnimationPlayer가 한 번 쓰고 지운다
+        public float AnimationFitDuration { get; private set; }
+        public void SetAnimationFit(float duration) => AnimationFitDuration = duration;
+
+        //이번 체공에서 더블 점프 도약 모션을 이미 틀었는지 (mori-kit: 공중에서 한 번만). 땅에 서면 지운다
+        public bool IsDoubleJumpShown { get; private set; }
+        public void SetDoubleJumpShown(bool shown) => IsDoubleJumpShown = shown;
+        public float ConsumeAnimationFit()
+        {
+            float duration = AnimationFitDuration;
+            AnimationFitDuration = 0f;
+            return duration;
         }
 
         //이번 단계가 무언가를 맞췄는지. 다음 커맨드가 히트를 요구할 때 본다
         public bool IsAttackHit { get; private set; }
+
+        //결투자 기술의 단계와 그 시작 · 끝 시각, 대응법 (애니메이션 대신 BattleStageView가 몸 표시로 보여 준다)
+        public GameDefine.BossMovePhase MovePhase { get; private set; }
+        public float MovePhaseStart { get; private set; }
+        public float MovePhaseEnd { get; private set; }
+        public GameDefine.ThreatKind MoveKind { get; private set; }
+        //후딜(틈) 중인지. 이때 맞으면 데미지가 더 들어간다
+        public bool IsOpen => MovePhase == GameDefine.BossMovePhase.Recovery && Time.time < MovePhaseEnd;
+        public void SetMovePhase(GameDefine.BossMovePhase phase, float start, float end, GameDefine.ThreatKind kind)
+        {
+            MovePhase = phase;
+            MovePhaseStart = start;
+            MovePhaseEnd = end;
+            MoveKind = kind;
+        }
         public void ReportAttackHit() => IsAttackHit = true;
+        //공격 버튼이 아닌 몸으로 치는 동작(보스 왕복 돌진 등)이 시작할 때 맞힘 기록을 비운다 (갈림길 Branch가 읽는다)
+        public void ClearAttackHit() => IsAttackHit = false;
+
+        //내 공격 판정이 대상에 닿아 결과가 났다 (맞힘 · 받아내짐 · 크래시 …). 대상, 결과, 닿은 곳.
+        //연출(mori-kit 연출 카드 · 히트스톱 · 흔들림)이 이걸 보고 튼다
+        public event Action<ObjectContext, DamageResult, Vector2> OnAttackLanded;
+        public void NotifyAttackLanded(ObjectContext target, DamageResult result, Vector2 hitPoint)
+            => OnAttackLanded?.Invoke(target, result, hitPoint);
 
         //판정 박스를 켜고 끄는 시점. 상태가 바뀔 때만 들어온다.
         //박스마다 어느 타입(마법/기계)의 판정인지 같이 넘긴다.
@@ -335,11 +438,70 @@ namespace InGame.Context
         #region Counter
         //카운터 대기 중인지. 이 동안 맞으면 Damage로 가지 않고 카운터가 된다
         public bool IsCountering { get; private set; }
-        public void SetCountering(bool countering) => IsCountering = countering;
+        public void SetCountering(bool countering)
+        {
+            IsCountering = countering;
+            if (!countering) CounterHoldRemain = 0f;
+        }
+        //제자리 묶임(CounterPositionLock)이 끝난 뒤에도 카운터 자세가 남아 있는 시간(초). 움직이면서도 받아낸다 (mori-kit).
+        //ObjectStateController가 줄이고 다 되면 자세를 푼다
+        public float CounterHoldRemain { get; private set; }
+        //남은 카운터 횟수. ObjectStateController가 매 물리 스텝 알려준다 (결투자가 플레이어 카운터가 비었는지 · 자기 카운터를 쓸 수 있는지 본다)
+        public int CounterStack { get; private set; }
+        //대시 충전 수 (ObjectStateController가 매 스텝 맞춘다. 화면 정보용)
+        public int DashStack { get; private set; }
+        public void SetDashStack(int stack) => DashStack = stack;
+        //다음 1회가 차오른 정도 (0 ~ 1, 다 차 있으면 1). ObjectStateController가 매 스텝 맞춘다. 화면 정보용 (충전 게이지)
+        public float DashCharge01 { get; private set; } = 1f;
+        public float CounterCharge01 { get; private set; } = 1f;
+        public void SetChargeProgress(float dash, float counter)
+        {
+            DashCharge01 = Mathf.Clamp01(dash);
+            CounterCharge01 = Mathf.Clamp01(counter);
+        }
+        //맞은 뒤 잠깐 무적인지 (플레이어, mori-kit)
+        private float _hurtInvincibleUntil;
+        public bool IsHurtInvincible => Time.time < _hurtInvincibleUntil;
+        public void SetCounterStack(int stack) => CounterStack = stack;
+        public void HoldCountering(float seconds) => CounterHoldRemain = Mathf.Max(0f, seconds);
+        public void TickCounterHold(float deltaTime)
+        {
+            if (CounterHoldRemain <= 0f) return;
+            CounterHoldRemain -= deltaTime;
+            if (CounterHoldRemain > 0f) return;
+            SetCountering(false);
+            OnCounterExpired?.Invoke();
+        }
+        //카운터 자세가 아무것도 받아내지 못하고 끝났다 (결투자가 빈틈으로 본다)
+        public event Action OnCounterExpired;
 
         //Action 중 카운터 입력 (대시, 공격, 카운터 대기를 끊고 카운터 대기를 처음부터)
         public event Action OnCounterRestart;
         public void RequestCounterRestart() => OnCounterRestart?.Invoke();
+
+        //카운터를 눌러 자세에 들어갔다 (처음 · 다시). 받아내기와 따로 나가는 카운터 공격(CounterPressStrike)이 듣는다
+        public event Action OnCounterPressed;
+        //한쪽 발판 위에 서 있는지 (PhysicsController가 매 스텝 정한다). 아래 + 점프면 내려간다 (mori-kit 발판 내려가기)
+        public bool IsOnOneWayPlatform { get; private set; }
+        public void SetOnOneWayPlatform(bool on) => IsOnOneWayPlatform = on;
+        public event Action OnDropThrough;
+        public void RequestDropThrough() => OnDropThrough?.Invoke();
+        public void NotifyCounterPressed()
+        {
+            CounterPressTime = Time.time;
+            OnCounterPressed?.Invoke();
+        }
+        //마지막으로 카운터를 누른 시각 (크래시 판정. mori-kit)
+        public float CounterPressTime { get; private set; } = -99f;
+        //결투자 카운터 공격이 나갈 시각 (카운터 자세 중일 때. 아니면 음수). 크래시 판정과 타이밍 링이 본다
+        public float CounterAttackTime { get; private set; } = -1f;
+        public void SetCounterAttackTime(float time) => CounterAttackTime = time;
+        //카운터 자세에서 스스로 반격을 휘두른다 (결투자 카운터 공격. 연출)
+        public event Action<Direction> OnCounterSwingRequested;
+        public void RequestCounterSwing(Direction attackerSide) => OnCounterSwingRequested?.Invoke(attackerSide);
+        //이만큼(초) 카운터를 쓰지 못하게 한다 (크래시 뒤 결투자)
+        public event Action<float> OnCounterLockout;
+        public void RequestCounterLockout(float seconds) => OnCounterLockout?.Invoke(seconds);
 
         //카운터 대기 중에 공격을 받아냈다. 반격할 공격(AttackCommands)과 돌아설 방향은 알리기 전에 정해둔다
         public event Action OnCounterSuccess;
@@ -368,8 +530,95 @@ namespace InGame.Context
             _damageResult = DamageResult.Ignored;
             OnDamage?.Invoke(attackerSide, hit.Counterable);
             if (_damageResult == DamageResult.Hit)
-                SetHp(Hp - CalculateDamage(hit.Type, hit.Power));
+            {
+                //플레이어는 맞으면 잠깐 무적 (mori-kit Hurt I-Frames)
+                if (Team == Team.Player) _hurtInvincibleUntil = Time.time + GameDefine.PlayerHurtInvincibleTime;
+                //결투자 기술의 후딜(틈) 중이면 더 들어간다
+                int damage = CalculateDamage(hit.Type, hit.Power);
+                if (IsOpen) damage = Mathf.RoundToInt(damage * GameDefine.BossOpenDamageMultiplier);
+                SetHp(Hp - damage);
+                //굳는 공격만 날린다. 공격한 쪽의 반대쪽으로 날아간다
+                if (hit.Knockback > 0f && StaggerDuration > 0f && Hp > 0)
+                {
+                    float awayX = attackerSide == Direction.Left ? 1f : -1f;
+                    OnKnockback?.Invoke(new Vector2(awayX * hit.Knockback, GameDefine.CounterKnockbackLift), GameDefine.KnockbackDuration);
+                }
+            }
             return _damageResult;
+        }
+
+        //넉백. 몸(PhysicsController)이 이 속도로 duration(초) 동안 날아간다
+        public event Action<Vector2, float> OnKnockback;
+
+        /// <summary>
+        /// 카운터 크래시로 튕겨 나간다. otherSide는 부딪친 상대가 있는 방향이고, 그 반대쪽으로 날아간다.
+        /// 맞은 것이 아니라서 Hp도 경직도 없다
+        /// </summary>
+        public void RequestCrash(Direction otherSide)
+        {
+            float awayX = otherSide == Direction.Left ? 1f : -1f;
+            OnKnockback?.Invoke(new Vector2(awayX * GameDefine.CrashKnockbackSpeed, GameDefine.CrashKnockbackLift), GameDefine.KnockbackDuration);
+            OnCrash?.Invoke();
+        }
+        public event Action OnCrash;
+
+        /// <summary>
+        /// 카운터 결과로 밀려나 굳는다 (mori-kit KnockedBy · StartReaction). otherSide는 부딪친 상대가 있는 쪽이고 그 반대로 날아간다.
+        /// 맞은 것(Hit)이 아니라서 카운터 · 무적과 상관없이 바로 굳는다. 데미지는 ApplyDirectDamage로 따로 준다
+        /// </summary>
+        public void RequestKnock(Direction otherSide, float stun, float speed, float lift)
+        {
+            if (IsDead) return;
+            StaggerDuration = Mathf.Max(0f, stun);
+            OnStunRequested?.Invoke();
+            if (speed <= 0f || Hp <= 0) return;
+            float awayX = otherSide == Direction.Left ? 1f : -1f;
+            OnKnockback?.Invoke(new Vector2(awayX * speed, lift), GameDefine.KnockbackDuration);
+        }
+        public event Action OnStunRequested;
+
+        /// <summary>카운터 결과의 데미지 (방어력을 보지 않는다. mori-kit)</summary>
+        public void ApplyDirectDamage(int amount)
+        {
+            if (amount <= 0 || IsDead || Hp <= 0) return;
+            SetHp(Mathf.Max(0, Hp - amount));
+        }
+
+        //월 바운스. 넉백으로 날아가다 벽에 부딪혔다. 몸이 알려오면 더 굳고(DamageState) 데미지를 더 받는다
+        public event Action OnWallBounce;
+
+        //정해진 궤도로 나는 중 (보스의 도약 · 체공 · 내리꽂기, mori-kit). 걸음 입력 대신 커맨드가 준 속도로 움직인다.
+        //gravity > 0 이면 그 중력으로 떨어지며 가로 속도만 받고, 0 이면 세로 속도까지 받는다(떠 있음)
+        public bool IsScriptedMotion { get; private set; }
+        public event Action<bool, float> OnScriptedMotionChanged;
+        public event Action<Vector2> OnScriptedVelocity;
+        public void BeginScriptedMotion(float gravity)
+        {
+            IsScriptedMotion = true;
+            OnScriptedMotionChanged?.Invoke(true, gravity);
+        }
+        public void SetScriptedVelocity(Vector2 velocity)
+        {
+            if (IsScriptedMotion) OnScriptedVelocity?.Invoke(velocity);
+        }
+        public void EndScriptedMotion()
+        {
+            if (!IsScriptedMotion) return;
+            IsScriptedMotion = false;
+            OnScriptedMotionChanged?.Invoke(false, 0f);
+        }
+        //넉백 · 반동 중인지 (mori-kit: 이 동안은 경직 시간이 흐르지 않고, 몸이 멈춘 뒤부터 센다). PhysicsController가 정한다
+        public bool IsKnockReacting { get; private set; }
+        public void SetKnockReacting(bool reacting) => IsKnockReacting = reacting;
+        //이번 월 바운스가 근접 월 바운스인지 (넉백을 시작한 자리 가까이에서 부딪힘. 경직을 더 준다)
+        public bool IsNearWallBounce { get; private set; }
+        public void SetNearWallBounce(bool near) => IsNearWallBounce = near;
+
+        public void NotifyWallBounce()
+        {
+            if (Hp > 0) SetHp(Mathf.Max(1, Hp - GameDefine.WallBounceDamage));
+            Debug.Log($"[월 바운스] {ObjectData.Id} : 데미지 {GameDefine.WallBounceDamage}, 경직 +{GameDefine.WallBounceStagger}초");
+            OnWallBounce?.Invoke();
         }
 
         /// <summary>
@@ -379,6 +628,9 @@ namespace InGame.Context
         /// </summary>
         private float ResolveStagger(AttackHit hit)
         {
+            //mori-kit 결투 규칙: 반격이 아닌 보통 공격으로는 보스도 플레이어도 굳지 않는다 (보스는 패턴을 이어가고, 플레이어는 잠깐 무적).
+            //굳히는 것은 반격 · 카운터 크래시 · 월 바운스뿐이다
+            if (!hit.IsCounterAttack && (IsBoss || Team == Team.Player)) return 0f;
             if (!hit.IsCounterAttack && StatusEffects.HasTrait(StatusTrait.StaggerImmune)) return 0f;
             return Mathf.Max(0f, hit.Stagger * StatusEffects.Apply(StatType.StaggerTaken, 1f));
         }
@@ -491,6 +743,12 @@ namespace InGame.Context
         public void PlayEffect(EffectType effectType, int variant, Vector2 offset, Vector2 direction = default,
             float duration = 0f, AttackType attackType = AttackType.None)
             => OnEffectPlay?.Invoke(effectType, variant, offset, direction, duration, attackType);
+
+        //연출 카드(mori-kit) 재생. 이 오브젝트의 연출(FxBridge)이 받아서 튼다.
+        //카운터 규칙처럼 이 오브젝트의 이벤트 밖에서 정해지는 연출(크래시, 튕김)을 틀 때 쓴다.
+        //key는 카드 이름, target은 상대(없으면 null), point는 맞은 자리(월드)다
+        public event Action<string, ObjectContext, Vector2> OnFxCardPlay;
+        public void PlayFxCard(string key, ObjectContext target, Vector2 point) => OnFxCardPlay?.Invoke(key, target, point);
         #endregion
 
         #region Animation
@@ -503,8 +761,17 @@ namespace InGame.Context
         public void SetAnimation(AnimationType animationType, int variant, Action onAnimationEnd = null)
         {
             Animation = animationType;
+            AnimationVariant = variant;
             OnAnimationChanged?.Invoke(animationType, variant, onAnimationEnd);
         }
+        //지금 재생 중인 애니메이션의 번호. 공격이 끝난 뒤 몇 번째 타의 준비 모션(ReadyAttack)을 틀지 볼 때 쓴다
+        public int AnimationVariant { get; private set; }
+
+        //이 오브젝트에 그 클립이 있는지. AnimationPlayer가 클립을 다 받은 뒤 알려준다.
+        //mori-kit에서 옮긴 모션(대시 · 카운터 · 준비 · 긴 대기 …)은 클립이 있는 오브젝트만 쓰고, 없으면 예전 모션을 그대로 쓴다
+        private Func<AnimationType, int, bool> _hasAnimation;
+        public void SetAnimationLookup(Func<AnimationType, int, bool> hasAnimation) => _hasAnimation = hasAnimation;
+        public bool HasAnimation(AnimationType animationType, int variant = 0) => _hasAnimation != null && _hasAnimation(animationType, variant);
         #endregion
     }
 }

@@ -12,6 +12,8 @@ namespace InGame.Component.State
     {
         #region Fields
         private float _elapsed;
+        //박 맞추기로 이번 단계의 판정을 미룬 시간(초)
+        private float _beatDelay;
         //이번 단계가 끝나는 시각. 마법과 기계 중 늦게 끝나는 쪽에 맞춘다
         private float _attackTime;
         //이번 단계에서 켜야 하는 판정 박스와, 어느 타입의 판정인지, 지금 켜져 있는지
@@ -30,6 +32,8 @@ namespace InGame.Component.State
         //시간으로 끊을 때 한 스텝만큼 거리가 달라진다. 그래서 스텝 수로 세고 그 스텝 수에 정해진 거리를 가게 속도를 맞춘다
         private int _dashSteps;
         private int _dashStepCount;
+        //카운터로 그 자리에 얼려 둔 중인지 (mori-kit Counter Position Lock: 공중이어도 떨어지지 않고 멈춘다)
+        private bool _counterFrozen;
         #endregion
 
         #region Init
@@ -64,13 +68,18 @@ namespace InGame.Component.State
 
         public override void OnExit()
         {
+            _beatDelay = 0f;
+            ObjectContext.SetAnimationSpeed(1f);
             ObjectContext.OnDashRestart -= HandleDashRestart;
             ObjectContext.OnAttackRestart -= HandleAttackRestart;
             ObjectContext.OnCounterRestart -= HandleCounterRestart;
             ObjectContext.OnCounterSuccess -= HandleCounterSuccess;
+            ReleaseCounterFreeze();
             ObjectContext.SetDashing(false);
             ObjectContext.SetAttacking(false);
-            ObjectContext.SetCountering(false);
+            //제자리 묶임만 끝나고 나가는 카운터는 자세를 남긴다 (남은 시간은 ObjectStateController가 센다)
+            if (ObjectContext.CounterHoldRemain <= 0f)
+                ObjectContext.SetCountering(false);
             CloseHitBoxes();
         }
 
@@ -93,7 +102,10 @@ namespace InGame.Component.State
                     if (_attackRestarted) return;
                     break;
                 case ActionType.Counter:
-                    if (_elapsed < CounterWaitDuration) return;
+                    //제자리에 묶이는 것은 CounterPositionLock까지다. 그 뒤로는 움직일 수 있고 자세는 남은 시간 동안 이어진다 (mori-kit)
+                    if (_elapsed < CounterPositionLock) return;
+                    ReleaseCounterFreeze();
+                    ObjectContext.HoldCountering(CounterWaitDuration - _elapsed);
                     break;
                 default:
                     if (++_dashStepCount <= _dashSteps) return;
@@ -140,6 +152,8 @@ namespace InGame.Component.State
         private void ApplyCounter()
         {
             _elapsed = 0f;
+            _beatDelay = 0f;
+            ObjectContext.SetAnimationSpeed(1f);
 
             ObjectContext.SetDashing(false);
             ObjectContext.SetAttacking(false);
@@ -147,16 +161,32 @@ namespace InGame.Component.State
             SyncDirection();
 
             ObjectContext.SetMoveVelocity(0f);
-            //전용 카운터 클립이 없으므로 지상에서는 대기 모션으로 대신한다. 공중은 지금 클립을 그대로 둔다
-            if (ObjectContext.IsGrounded)
+            //카운터 자세 클립(mori-kit hero-counter)이 있으면 그것을, 없으면 지상에서는 대기 모션으로 대신한다. 공중은 지금 클립을 그대로 둔다
+            if (ObjectContext.HasAnimation(AnimationType.Counter))
+                ObjectContext.SetAnimation(AnimationType.Counter);
+            else if (ObjectContext.IsGrounded)
                 ObjectContext.SetAnimation(AnimationType.Idle);
             ObjectContext.SetCountering(true);
-            Debug.Log($"카운터 대기 시작 ({CounterWaitDuration}초)");
+            ObjectContext.HoldCountering(0f);
+            //묶이는 동안은 가던 속도도 중력도 없이 그 자리에 멈춘다 (mori-kit: 카운터를 누르면 Vx = Vy = 0, 위치 고정 동안 유지).
+            //이미 정해진 궤도로 나는 중(보스 체공 등)이면 그 궤도를 건드리지 않는다
+            if (!_counterFrozen && !ObjectContext.IsScriptedMotion)
+            {
+                _counterFrozen = true;
+                ObjectContext.BeginScriptedMotion(0f);
+            }
+            if (_counterFrozen) ObjectContext.SetScriptedVelocity(Vector2.zero);
+            //받아내기와 따로, 잠깐 뒤 둘레를 한 번 친다 (CounterPressStrike)
+            ObjectContext.NotifyCounterPressed();
+            Debug.Log($"카운터 대기 시작 (묶임 {CounterPositionLock}초 · 자세 {CounterWaitDuration}초)");
         }
 
         private void ApplyDash()
         {
+            ReleaseCounterFreeze();
             _elapsed = 0f;
+            _beatDelay = 0f;
+            ObjectContext.SetAnimationSpeed(1f);
 
             //대시는 공격 잠금을 푸는 유일한 수단이다. 방향도 여기서 다시 입력에 맞춘다.
             //휘두르던 도중이면 켜둔 판정도 같이 거둔다. 카운터 대기 중이었으면 대기도 거기서 끝난다
@@ -174,7 +204,13 @@ namespace InGame.Component.State
             //입력이 없어도(제자리 대시) 미끄러지는 모습이 되지 않게 이동으로 맞춘다.
             //공중은 이동 애니메이션을 쓰지 않으므로 지금 클립을 그대로 두고, 대시가 끝나면 Air 상태가 정리한다.
             //이미 이동 중이었거나 연속 대시면 클립을 처음부터 다시 틀지 않는다
-            if (ObjectContext.IsGrounded && ObjectContext.Animation is not AnimationType.Move)
+            //대시 클립(mori-kit hero-dash)이 있으면 지상 · 공중 모두 그것을 쓴다
+            if (ObjectContext.HasAnimation(AnimationType.Dash))
+            {
+                if (ObjectContext.Animation is not AnimationType.Dash)
+                    ObjectContext.SetAnimation(AnimationType.Dash);
+            }
+            else if (ObjectContext.IsGrounded && ObjectContext.Animation is not AnimationType.Move)
                 ObjectContext.SetAnimation(AnimationType.Move);
 
             _dashSteps = Mathf.Max(1, Mathf.RoundToInt(DashDuration / Time.fixedDeltaTime));
@@ -196,9 +232,21 @@ namespace InGame.Component.State
         /// </summary>
         private void ApplyAttack()
         {
+            ReleaseCounterFreeze();
             _elapsed = 0f;
+            _beatDelay = 0f;
+            ObjectContext.SetAnimationSpeed(1f);
 
             var attackCommands = ObjectContext.AttackCommands;
+
+            //플레이어: 한 타가 시작될 때마다 지금 누르고 있는 방향으로 돌아서 휘두른다 (콤보 도중 뒤돌아 치기. 한 타 안에서는 방향이 잠긴다).
+            //반격(카운터 성공 뒤)은 받아낸 상대 쪽을 보고 치므로 돌리지 않는다
+            if (ObjectContext.Team == Team.Player && ObjectContext.ActionType is not ActionType.CounterAttack)
+            {
+                float inputX = InputContext.MoveDirection.x;
+                if (inputX > 0f) ObjectContext.AimAttack(Direction.Right);
+                else if (inputX < 0f) ObjectContext.AimAttack(Direction.Left);
+            }
 
             //카운터 대기에서 반격으로 넘어오면 대기는 여기서 끝난다. 반격 중에 맞지 않는 것은 ActionType으로 따로 본다
             ObjectContext.SetCountering(false);
@@ -211,6 +259,42 @@ namespace InGame.Component.State
             StartAdvance(attackCommands);
 
             LoadHitBoxes(attackCommands);
+            PlanBeatSync();
+        }
+
+        /// <summary>
+        /// 박 맞추기 (플레이어만): 이번 단계에서 처음 맞을 시각을 박 격자에 붙일지 정한다. 붙이면 판정을 그만큼 미루고 휘두르기를 아주 조금 늦춘다.
+        /// 반격(카운터 성공 뒤)은 카운터가 성공한 순간에 이미 결과가 정해지므로 붙이지 않는다
+        /// </summary>
+        private void PlanBeatSync()
+        {
+            if (ObjectContext.Team != Team.Player || !ObjectContext.Battle.BeatSync.Enabled)
+            {
+                ObjectContext.SetBeatHit(-1f, 0f);
+                return;
+            }
+
+            float now = Time.time;
+            float closeness = ObjectContext.Battle.BeatSync.Closeness(now);
+            if (ObjectContext.ActionType is ActionType.CounterAttack)
+            {
+                ObjectContext.SetBeatHit(-1f, closeness);
+                return;
+            }
+
+            //처음 켜지는 판정의 시각
+            float hitLead = 0f;
+            for (int i = 0; i < _hitBoxes.Count; i++)
+                hitLead = i == 0 ? _hitBoxes[i].StartTime : Mathf.Min(hitLead, _hitBoxes[i].StartTime);
+
+            bool snapped = ObjectContext.Battle.BeatSync.TryPlan(now + hitLead, out float delay, out float gridTime);
+            float swing = _attackTime;
+            _beatDelay = delay;
+            _attackTime += delay;
+            float speed = ObjectContext.Battle.BeatSync.AnimationSpeedFor(swing, delay);
+            ObjectContext.SetAnimationSpeed(speed);
+            ObjectContext.SetBeatHit(snapped ? gridTime : -1f, closeness);
+            ObjectContext.Battle.BeatSync.Report("공격", now, delay, speed, closeness, snapped);
         }
 
         /// <summary>
@@ -326,8 +410,10 @@ namespace InGame.Component.State
             for (int i = 0; i < _hitBoxes.Count; i++)
             {
                 var hitBox = _hitBoxes[i];
-                bool active = _elapsed >= hitBox.StartTime
-                              && _elapsed < hitBox.StartTime + hitBox.Duration;
+                //박 맞추기로 미룬 만큼 늦게 켠다. 물리 주기(20ms) 반 칸 앞당겨서 격자 시각 앞뒤로 고르게 맞춘다
+                float hitClock = _beatDelay > 0f ? _elapsed - _beatDelay + Time.fixedDeltaTime * 0.5f : _elapsed;
+                bool active = hitClock >= hitBox.StartTime
+                              && hitClock < hitBox.StartTime + hitBox.Duration;
                 SetHitBoxActive(i, active);
             }
         }
@@ -342,6 +428,14 @@ namespace InGame.Component.State
         }
 
         /// <summary>켜둔 판정을 전부 끈다. 공격이 끝나거나 대시로 끊길 때 남기지 않는다</summary>
+        //카운터로 얼려 둔 것을 푼다
+        private void ReleaseCounterFreeze()
+        {
+            if (!_counterFrozen) return;
+            _counterFrozen = false;
+            ObjectContext.EndScriptedMotion();
+        }
+
         private void CloseHitBoxes()
         {
             for (int i = 0; i < _hitBoxes.Count; i++)

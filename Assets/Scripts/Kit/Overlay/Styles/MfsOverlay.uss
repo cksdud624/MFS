@@ -1,0 +1,79 @@
+/* MFS 작업 오버레이 (2026/11/30). 어두운 바탕 + 흰 글씨, 버튼 30px 이상, 입력 칸 #1C2333 · #7C8AA8 · 포커스 노랑 */
+.mo-root { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+.mo-layer { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+
+.mo-dock {
+    position: absolute; top: 8px; left: 8px; right: 8px;
+    flex-direction: row; align-items: center; flex-wrap: wrap;
+    min-height: 44px; padding: 6px 8px;
+    background-color: rgba(17, 22, 33, 0.94); border-width: 1px; border-color: #3A4560; border-radius: 8px;
+}
+.mo-dock__title { font-size: 15px; -unity-font-style: bold; color: #FCD535; margin: 0 14px 0 4px; white-space: nowrap; flex-shrink: 0; }
+.mo-dock__buttons { flex-direction: row; flex-wrap: wrap; flex-grow: 1; align-items: center; }
+
+.mo-btn {
+    min-height: 30px; min-width: 56px; margin: 2px 4px; padding: 4px 12px;
+    background-color: #2A3346; color: #FFFFFF; font-size: 13px;
+    border-width: 1px; border-color: #4A5672; border-radius: 6px;
+    white-space: nowrap; flex-shrink: 0;
+}
+.mo-btn:hover { background-color: #3A465F; border-color: #7C8AA8; }
+.mo-btn:active { background-color: #FCD535; color: #12151C; }
+.mo-btn--on { background-color: #FCD535; color: #12151C; border-color: #FCD535; -unity-font-style: bold; }
+.mo-btn--on:hover { background-color: #FFE066; }
+.mo-btn--quiet { background-color: #1E2433; color: #C9D1E0; }
+
+.mo-window {
+    position: absolute;
+    background-color: rgba(26, 32, 48, 0.96); border-width: 1px; border-color: #4A5672; border-radius: 8px;
+    overflow: hidden;
+}
+.mo-window__bar {
+    flex-direction: row; align-items: center; flex-shrink: 0;
+    min-height: 40px; padding: 4px 6px 4px 12px;
+    background-color: #232B3D; border-bottom-width: 1px; border-color: #3A4560;
+}
+.mo-window__title { flex-grow: 1; font-size: 14px; -unity-font-style: bold; color: #FFFFFF; white-space: nowrap; overflow: hidden; }
+.mo-window__close { min-width: 48px; }
+.mo-scroll { flex-grow: 1; }
+.mo-window__body { padding: 10px 12px 18px 12px; }
+.mo-window__grip { position: absolute; right: 0; bottom: 0; width: 22px; height: 22px; align-items: center; justify-content: center; }
+.mo-window__grip-mark { font-size: 12px; color: #7C8AA8; padding: 0; margin: 0; }
+
+.mo-section { margin-bottom: 12px; padding: 8px 10px 10px 10px; border-width: 1px; border-color: #343D52; border-radius: 6px; background-color: rgba(14, 18, 28, 0.6); }
+.mo-section__title { font-size: 13px; -unity-font-style: bold; color: #FCD535; margin: 0 0 6px 0; padding: 0; }
+.mo-row { flex-direction: row; align-items: center; min-height: 24px; }
+.mo-row__name { width: 90px; flex-shrink: 0; font-size: 13px; -unity-font-style: bold; color: #FFFFFF; padding: 0; margin: 0; white-space: nowrap; }
+.mo-row__value { flex-grow: 1; flex-shrink: 1; font-size: 13px; color: #D5DBE7; padding: 0; margin: 0; white-space: normal; }
+.mo-text { font-size: 13px; color: #E6EAF2; padding: 0; margin: 0 0 4px 0; }
+.mo-text--wrap { white-space: normal; }
+.mo-warn { font-size: 13px; color: #FF8A73; white-space: normal; }
+
+.mo-field { margin: 2px 0; }
+.mo-field > .unity-base-text-field__input {
+    background-color: #1C2333; color: #FFFFFF; font-size: 13px;
+    border-width: 1px; border-color: #7C8AA8; border-radius: 4px; padding: 4px 6px; min-height: 30px;
+    --unity-cursor-color: #FFFFFF; --unity-selection-color: rgba(252, 213, 53, 0.4);
+}
+.mo-field:focus > .unity-base-text-field__input { border-color: #FCD535; background-color: #232C40; }
+.mo-field--multi > .unity-base-text-field__input { min-height: 96px; white-space: normal; -unity-text-align: upper-left; }
+
+/* 2단계 · 3단계 부품 (2026/11/30) */
+.mo-text--quiet { color: #AEB7C8; }
+.mo-btn--small { min-width: 32px; padding: 2px 6px; margin: 0 0 0 4px; }
+.mo-wrap-row { flex-direction: row; flex-wrap: wrap; align-items: center; margin: 2px -4px; }
+.mo-choice { flex-direction: row; flex-wrap: wrap; margin: 2px -4px 8px -4px; }
+.mo-choice__btn { flex-grow: 1; }
+
+.mo-slider { margin: 4px 0 8px 0; }
+.mo-slider__head { flex-direction: row; align-items: center; min-height: 32px; }
+.mo-slider__title { flex-grow: 1; flex-shrink: 1; font-size: 13px; color: #FFFFFF; padding: 0; margin: 0; white-space: normal; }
+.mo-slider__value { width: 56px; flex-shrink: 0; font-size: 13px; color: #FCD535; -unity-text-align: middle-right; -unity-font-style: bold; padding: 0; margin: 0 4px 0 0; }
+.mo-slider__bar { margin: 0; min-height: 20px; }
+
+.mo-curve { height: 120px; margin: 6px 0 4px 0; background-color: #0F1420; border-width: 1px; border-color: #343D52; border-radius: 4px; }
+
+.mo-pattern { flex-direction: row; align-items: center; min-height: 36px; padding: 2px 0; border-bottom-width: 1px; border-color: #2A3245; }
+.mo-pattern__key { width: 34px; flex-shrink: 0; font-size: 12px; color: #AEB7C8; padding: 0; margin: 0; }
+.mo-pattern__name { flex-grow: 1; flex-shrink: 1; font-size: 13px; color: #FFFFFF; padding: 0; margin: 0; white-space: normal; }
+.mo-pattern__phase { width: 92px; flex-shrink: 0; font-size: 12px; color: #AEB7C8; padding: 0; margin: 0 4px; -unity-text-align: middle-right; white-space: nowrap; }

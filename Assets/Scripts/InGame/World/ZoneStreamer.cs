@@ -348,6 +348,8 @@ namespace InGame.World
         private void RebuildWalls(ZoneLayout.ZoneEntry zone)
         {
             if (!IsLoaded(zone.Id)) return;
+            //씬이 내려가는 중(벽 루트가 이미 파괴됨)이면 새로 세우지 않는다. 세우면 정리되지 못하고 남는다
+            if (_wallRoot == null) return;
 
             //씬이 내려가며 이미 파괴되었을 수 있다
             if (_walls.Remove(zone.Id, out var walls) && walls != null)

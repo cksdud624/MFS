@@ -59,6 +59,17 @@ namespace InGame.Component
         //판정이 꺼진 타격 도형을 서서히 지운다. 그리는 것이라 물리 스텝이 아니라 프레임마다 한다
         public void OnUpdate()
         {
+            //공격 범위 예고: 칠 때가 가까울수록 진하게, 마지막 두 박은 깜빡인다 (글자 없이 범위로 읽게)
+            if (_previewCommands != null && _objectContext.Battle.TryGetThreat(transform, out float left, out _))
+            {
+                float lead = BeatSeconds * CueThreatShowBeats;
+                float wind = Mathf.Clamp01(1f - left / lead);
+                float blink = left <= BeatSeconds * 2f ? GetWarningBlink(left) : 1f;
+                var previewColor = GetTelegraphColor(_objectContext.Telegraph);
+                previewColor.a = Mathf.Clamp01(AttackShapePreviewAlpha * (1f + 1.6f * wind) * blink);
+                foreach (var preview in _previews)
+                    if (preview != null && preview.enabled) preview.color = previewColor;
+            }
             for (int i = _fading.Count - 1; i >= 0; i--)
             {
                 var strike = _fading[i];

@@ -39,6 +39,9 @@ namespace InGame.Component
         private readonly HashSet<ObjectContext> _hitTargets = new();
         #endregion
 
+        //판정을 낸 주인 (큰 스킬 게이지의 결정처럼 피격 판정이 없는 물건이 누구의 공격인지 가릴 때 쓴다)
+        public ObjectContext Owner => _objectContext;
+
         #region Init
         public void Init(InGameContext inGameContext, ObjectContext objectContext, Transform owner, AttackType attackType)
         {
@@ -160,14 +163,22 @@ namespace InGame.Component
             //한 단계에서 같은 대상을 여러 번 때리지 않는다
             if (!_hitTargets.Add(target)) return;
 
+            //mori-kit: 카운터 성공 · 크래시는 결과가 정해지는 순간 CounterRules가 바로 적용한다. 반격 휘두르기는 연출이라 다시 때리지 않는다
+            if (_isCounterAttack) return;
+
             //맞은 쪽이 카운터로 돌아설 방향. 이펙트가 아니라 공격한 주인이 있는 쪽을 준다
             var attackerSide = _objectContext.ResolveAttackerSide(
                 (Vector2)_owner.position + _objectContext.ColliderOffset, other.bounds.center);
             //위력과 경직 시간, 카운터로 받아낼 수 있는지(반격은 받아낼 수 없다)는 이펙트가 뜰 때 정해둔 것을 넘긴다
             int hpBefore = target.Hp;
+            target.SetIncomingAttacker((Vector2)_owner.position + _objectContext.ColliderOffset);
             var damageResult = target.RequestDamage(attackerSide, _attackHit);
             Debug.Log($"[{_objectContext.Team}] {_owner.name} hit [{target.Team}] {other.transform.root.name} "
                       + $"({_attackType}, {damageResult}, 피해 {hpBefore - target.Hp}, Hp {target.Hp}/{target.MaxHp}, 경직 {target.StaggerDuration:0.##}초)");
+            //연출(mori-kit 연출 카드 · 히트스톱)이 보도록 결과를 알린다
+            _objectContext.NotifyAttackLanded(target, damageResult, other.bounds.center);
+            //상대가 카운터로 받아냈다: 카운터 성공의 결과(경직 · 넉백 · 데미지)를 바로 받는다 (mori-kit)
+            if (damageResult == DamageResult.Countered) InGame.Battle.CounterRules.OnCountered(_objectContext, target);
             //카운터에 받아내졌거나 무적이라 맞지 않았으면 히트로 세지 않는다
             if (damageResult != DamageResult.Hit) return;
 

@@ -6,11 +6,11 @@
         },
         {
             "fileName": "AttackCommand",
-            "hash": "9deb5adc3a0fea62245772f35547080b"
+            "hash": "392289f1462a21763a30305870a9c770"
         },
         {
             "fileName": "AttackHitBox",
-            "hash": "4fbbde651e9fc46a6f1b1ef2c6d96ecb"
+            "hash": "0f058f038a9edc9edb430f4b42c2474b"
         },
         {
             "fileName": "Boss",
@@ -18,19 +18,35 @@
         },
         {
             "fileName": "BossCommand",
-            "hash": "6e51596c5103d4ebceb285495d519e35"
+            "hash": "55c6bfef8deb302e9dc7b0d0c082d896"
         },
         {
             "fileName": "BossPattern",
-            "hash": "33a59fc4520556ec53d15e5c6961244f"
+            "hash": "ec325311ff36dc6954a8b0ffe34e35d0"
         },
         {
             "fileName": "Character",
-            "hash": "205f7c932ef34e70daac906a3d8d908d"
+            "hash": "6288323df168702d8963a726886d5bd3"
         },
         {
             "fileName": "Dialogue",
             "hash": "883ea71f20fc6380a88e1cb345b61e7b"
+        },
+        {
+            "fileName": "FxCard",
+            "hash": "1fa0bffd11ae5365109f70161bec1d2b"
+        },
+        {
+            "fileName": "FxTrack",
+            "hash": "33d7ee80f9a1f7a3baae9d5e2ae031ea"
+        },
+        {
+            "fileName": "FxTrackParam",
+            "hash": "f369d6227229e2348d8701dc0975ecb2"
+        },
+        {
+            "fileName": "FxTweak",
+            "hash": "d41d8cd98f00b204e9800998ecf8427e"
         },
         {
             "fileName": "Map",
@@ -38,7 +54,7 @@
         },
         {
             "fileName": "Object",
-            "hash": "2bce700b38395582704571b9f00985e8"
+            "hash": "d1d115b620a0d33eadcacc88b9aca434"
         },
         {
             "fileName": "Quest",

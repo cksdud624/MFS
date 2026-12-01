@@ -17,6 +17,8 @@ namespace InGame.Component.Controller.Boss.Commands
     {
         #region Fields
         private string _command;
+        //누를 커맨드 ("1", "22"). 공격 범위 예고가 첫 단계를 읽는다
+        public string Command => _command;
         //단계마다 누를 버튼 번호. 커맨드의 글자 하나가 버튼 하나다
         private int[] _buttons;
         #endregion

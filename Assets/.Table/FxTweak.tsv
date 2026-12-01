@@ -1,0 +1,2 @@
+Id	Prefab	Path	Size	Speed	Life	Count	Glow	Gravity	Color
+string	string	string	float	float	float	float	float	float	string
