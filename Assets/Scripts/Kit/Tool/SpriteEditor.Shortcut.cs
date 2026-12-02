@@ -34,7 +34,13 @@ namespace Kit.Tool
                 if (e.keyCode == KeyCode.Backspace) { _poly.RemoveAt(_poly.Count - 1); if (_poly.Count == 0) _poly = null; _overlay.MarkDirtyRepaint(); e.StopPropagation(); return; }
             }
             var combo = Combo(e.keyCode, e.ctrlKey || e.commandKey, e.shiftKey, e.altKey);
-            if (combo == null || !_lookup.TryGetValue(combo, out var id)) return;
+            if (combo == null || !_lookup.TryGetValue(combo, out var id))
+            {
+                //2026/12/02 : Ctrl + Space 가 따로 정해져 있지 않으면 Space(재생 · 누른 채 끌면 손)처럼 받는다 — 누른 채 끌면 확대 · 축소
+                if (e.keyCode != KeyCode.Space || !(e.ctrlKey || e.commandKey)) return;
+                var plain = Combo(KeyCode.Space, false, e.shiftKey, e.altKey);
+                if (plain == null || !_lookup.TryGetValue(plain, out id) || id != "play") return;
+            }
             if (id == "play") { if (!_spaceHeld) { _spaceHeld = true; _spaceUsed = false; _playKey = e.keyCode; } e.StopPropagation(); return; }
             //같은 누름을 키보드 직접 읽기(PollKeys)가 방금 처리했으면 건너뜀(두 번 실행 방지)
             float now = Time.unscaledTime;

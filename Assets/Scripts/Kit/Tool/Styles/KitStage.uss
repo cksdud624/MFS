@@ -78,6 +78,8 @@
 .ae-view { min-height: 360px; flex-grow: 1; }
 .ae-tl-sv { height: 150px; min-height: 110px; }
 .ae-tl-name { width: 160px; min-width: 160px; }
+/* 2026/12/02 긴 이름은 칸 안에서 … 로 줄이고(옆 칸을 침범하지 않게) 전체 이름은 툴팁으로 */
+.ae-tl-label { white-space: nowrap; text-overflow: ellipsis; }
 .ws-left { flex-grow: 4; }
 .ws-right { flex-grow: 2; min-width: 300px; }
 /* 단축키 설정 창 */
@@ -199,6 +201,15 @@
 .ae-tl-cell--has { background-color: #2B4F7A; border-color: #2B4F7A; }
 .ae-tl-cell--hold { background-color: #1F3350; color: #9FC4F0; }
 .ae-tl-row--on { background-color: rgba(252, 213, 53, 0.10); }
+/* 2026/12/02 타임라인 고른 상태 — 위의 칸 기본색(.ae-tl-head / .ae-tl-cell / --has)이 뒤에 있어 고른 표시를 덮던 문제. 상태 규칙은 기본색보다 뒤에 둔다 */
+.ae-tl-row--sel { background-color: rgba(111, 168, 255, 0.12); }
+.ae-tl-head--sel { background-color: #2B4A7A; color: #FFFFFF; border-color: #6FA8FF; }
+.ae-tl-head--on { background-color: #FCD535; color: #14161C; border-color: #FCD535; -unity-font-style: bold; }
+.ae-tl-cell--col { border-color: #8A7A2A; }
+.ae-tl-cell--sel { border-color: #6FA8FF; border-width: 2px; }
+.ae-tl-cell--on { border-color: #FCD535; border-width: 2px; }
+.ae-tl-row--sel .ae-tl-label { background-color: #22324D; border-color: #6FA8FF; border-width: 2px; }
+.ae-tl-row--on .ae-tl-label { background-color: #3A3416; border-color: #FCD535; border-width: 2px; -unity-font-style: bold; }
 .ae-dlg { background-color: rgba(5, 6, 10, 0.66); }
 .ae-dlg-card { background-color: #12151D; border-color: #3A4256; border-radius: 10px; }
 .ae-help, .ae-imp { background-color: #1C2333; border-color: #3A4256; }

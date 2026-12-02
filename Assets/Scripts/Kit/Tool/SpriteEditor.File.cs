@@ -259,6 +259,7 @@ namespace Kit.Tool
         #region Private - Save
         private void TickAutoSave()
         {
+            if (_saveTask != null) return;                 //2026/12/02 : 뒤에서 저장하는 중
             if (!_dirty || _key == null || _readOnly) { _dirtyAt = -1; return; }
             if (_dirtyAt < 0) _dirtyAt = Time.realtimeSinceStartup;
             if (!AutoSave || _drawing || _transform != null || _moving || _selecting || _lassoDraw) { _dirtyAt = Time.realtimeSinceStartup; return; }
@@ -288,10 +289,69 @@ namespace Kit.Tool
 
         private bool Save() => Save(false);
 
+        //2026/12/02 : 뒤에서 저장 — 자동 저장은 파일 만들기(Psd.Write) · 백업 · 쓰기를 다른 스레드에서 한다.
+        //큰 그림(수십 MB)을 저장하는 동안 화면이 멈춰 다음 획이 끊기거나 튀던 문제. 그림 픽셀은 저장을 시작할 때 복사해 두므로(AddLeaf)
+        //그동안 계속 그려도 섞이지 않는다. 그동안 바꾼 것은 다시 바뀜 상태가 되어 다음 자동 저장에 들어간다.
+        //손으로 저장 · 파일 바꾸기 · 닫기는 뒤 저장이 끝나기를 기다린다
+        private sealed class SaveJob { public string Key, Name, Target, Tmp, OldPath; public PsdDoc Doc; }
+
+        /// <summary>뒤에서 저장하는 중이면 끝날 때까지 기다리고 마무리</summary>
+        private void WaitSave()
+        {
+            if (_saveTask == null) return;
+            try { _saveTask.Wait(); } catch { }
+            PollSave();
+        }
+
+        /// <summary>뒤 저장이 끝났으면 마무리 (매 프레임)</summary>
+        private void PollSave()
+        {
+            if (_saveTask == null || !_saveTask.IsCompleted) return;
+            Exception error;
+            try { error = _saveTask.Result; } catch (Exception e) { error = e; }
+            var job = _saveJob;
+            _saveTask = null;
+            _saveJob = null;
+            if (job == null) return;
+            bool current = job.Key == _key;
+            if (error == null) { AfterWrite(job.Key, job.OldPath, job.Name, job.Target, true, current); return; }
+            if (current) _dirty = true;
+            _lastSaveFailed = true;
+            _saveFailAt = Time.realtimeSinceStartup;
+            Say("⚠ 자동 저장 실패 — 바뀐 내용은 아직 화면에 있어요(곧 다시 시도): " + error.Message);
+            Debug.LogError("[킷] 그림 자동 저장 실패: " + job.Key + " — " + error);
+            RefreshTitle();
+        }
+
+        /// <summary>파일을 다 쓴 뒤 (이름이 바뀐 옛 파일 · 겹친 파일 정리, 저장 표시). current = 아직 그 그림을 열고 있는지</summary>
+        private void AfterWrite(string saveKey, string oldPath, string name, string target, bool auto, bool current)
+        {
+            if (!string.IsNullOrEmpty(oldPath) && !string.Equals(Path.GetFullPath(target), Path.GetFullPath(oldPath), StringComparison.OrdinalIgnoreCase) && File.Exists(oldPath)) { try { File.Delete(oldPath); } catch (Exception de) { Debug.LogWarning("[킷] 옛 이름 파일 지우기 실패: " + de.Message); } }
+            if (current) _path = target;
+            //같은 이름(동작)의 다른 파일이 남아 있으면 열 때 옛 파일을 집을 수 있음 → 백업에 남기고 치움
+            int dup = 0;
+            foreach (var other in ArtLib.Files().Where(x => x.key == saveKey && !x.sheet && !string.Equals(Path.GetFullPath(x.path), Path.GetFullPath(target), StringComparison.OrdinalIgnoreCase)).ToList())
+            {
+                try { KitBackup.Before(other.path, true); File.Delete(other.path); dup++; }
+                catch (Exception de) { Debug.LogWarning("[킷] 겹친 파일 정리 실패: " + de.Message); }
+            }
+            if (current)
+            {
+                if (!auto) _dirty = false;
+                _savedAt = DateTime.Now.ToString("HH:mm");
+            }
+            Say($"{(auto ? "자동 저장" : "저장")} — {name} ({DateTime.Now:HH:mm:ss})" + (dup > 0 ? $" · 같은 동작의 옛 파일 {dup}개는 백업으로 옮겼어요" : ""));
+            if (!auto || dup > 0 || _lastSaveFailed) BuildFiles();
+            _lastSaveFailed = false;
+            if (current && !_dirty) _dirtyAt = -1;
+            RefreshTitle();
+        }
+
         /// <summary>저장 — 성공하면 true. 실패하면 바뀐 상태(dirty)를 그대로 두고 크게 알림.</summary>
         private bool Save(bool auto)
         {
             if (_key == null) return false;
+            WaitSave();                                   //2026/12/02 : 뒤 저장이 남아 있으면 먼저 끝낸다
             if (_readOnly) { if (!auto) Say("시트식 파일은 저장하지 않아요."); return false; }
             //붙여넣기 · 변형 중이면 먼저 확정 — 떠 있는 그림이 저장에서 빠지지 않게
             if (_transform != null) CommitTransform();
@@ -316,7 +376,6 @@ namespace Kit.Tool
                 }
                 //어느 프레임에도 그림이 없는 레이어도 이름은 남긴다(첫 프레임에 빈 레이어)
                 for (int r = 0; r < _rows.Count; r++) if (!used[r] && doc.Root.Kids.Count > 0) AddLeaf(doc.Root.Kids[0], _rows[r], null);
-                var bytes = Psd.Write(doc);
                 var keep = File.Exists(_path)
                     ? ArtLib.Tokens(Path.GetFileNameWithoutExtension(_path)).Skip(1).Where(t => { var lo = t.ToLowerInvariant(); return lo != "once" && t != "1회" && !lo.EndsWith("fps") && !lo.EndsWith("ms") && !ArtLib.IsFootToken(t) && !ArtLib.IsCenterToken(t); }).ToList()
                     : new List<string>();
@@ -327,25 +386,35 @@ namespace Kit.Tool
                 string name = _key + string.Concat(keep.Select(t => " · " + t)) + ".psd";
                 string target = Path.Combine(ArtLib.Dir, name);
                 string tmp = target + ".tmp";
+                string oldPath = _path;
+                if (auto)
+                {
+                    //2026/12/02 : 자동 저장은 뒤에서 (파일 만들기 · 백업 · 쓰기). 메인 스레드에서만 읽을 수 있는 설정은 미리 읽어 둔다
+                    _ = KitBackup.Dir; _ = KitBackup.Keep; _ = KitPaths.Root;
+                    var job = new SaveJob { Key = _key, Name = name, Target = target, Tmp = tmp, OldPath = oldPath, Doc = doc };
+                    _saveJob = job;
+                    _saveTask = System.Threading.Tasks.Task.Run(() =>
+                    {
+                        try
+                        {
+                            var written = Psd.Write(job.Doc);
+                            KitBackup.Before(job.Target);                 //덮어쓰기 전 자동 백업(프로젝트 밖)
+                            if (!string.IsNullOrEmpty(job.OldPath) && job.OldPath != job.Target) KitBackup.Before(job.OldPath);
+                            WriteRetry(job.Tmp, job.Target, written);
+                            return (Exception)null;
+                        }
+                        catch (Exception we) { return we; }
+                    });
+                    _dirty = false;
+                    _dirtyAt = -1;
+                    return true;
+                }
+                var bytes = Psd.Write(doc);
                 KitBackup.Before(target);                                 //덮어쓰기 전 자동 백업(프로젝트 밖)
                 if (!string.IsNullOrEmpty(_path) && _path != target) KitBackup.Before(_path);
                 WriteRetry(tmp, target, bytes);
-                if (!string.Equals(Path.GetFullPath(target), Path.GetFullPath(_path), StringComparison.OrdinalIgnoreCase) && File.Exists(_path)) { try { File.Delete(_path); } catch (Exception de) { Debug.LogWarning("[킷] 옛 이름 파일 지우기 실패: " + de.Message); } }
-                _path = target;
-                //같은 이름(동작)의 다른 파일이 남아 있으면 열 때 옛 파일을 집을 수 있음 → 백업에 남기고 치움
-                int dup = 0;
-                foreach (var other in ArtLib.Files().Where(x => x.key == _key && !x.sheet && !string.Equals(Path.GetFullPath(x.path), Path.GetFullPath(target), StringComparison.OrdinalIgnoreCase)).ToList())
-                {
-                    try { KitBackup.Before(other.path, true); File.Delete(other.path); dup++; }
-                    catch (Exception de) { Debug.LogWarning("[킷] 겹친 파일 정리 실패: " + de.Message); }
-                }
                 _dirty = false;
-                _savedAt = DateTime.Now.ToString("HH:mm");
-                Say($"{(auto ? "자동 저장" : "저장")} — {name} ({DateTime.Now:HH:mm:ss})" + (dup > 0 ? $" · 같은 동작의 옛 파일 {dup}개는 백업으로 옮겼어요" : ""));
-                if (!auto || dup > 0 || _lastSaveFailed) BuildFiles();
-                _lastSaveFailed = false;
-                _dirtyAt = -1;
-                RefreshTitle();
+                AfterWrite(_key, oldPath, name, target, false, true);
                 return true;
             }
             catch (Exception e)

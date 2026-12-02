@@ -48,8 +48,18 @@ namespace Kit.Tool
             {
                 p.strokeColor = new Color(1f, 0.83f, 0.2f, 0.9f); p.lineWidth = 2;
                 p.BeginPath(); p.MoveTo(new Vector2(0, Mathf.Min(fy, ch - 1))); p.LineTo(new Vector2(cw, Mathf.Min(fy, ch - 1))); p.Stroke();
+                if (_pivotMark)
+                {
+                    //2026/12/02 : 발밑 기준점(발밑 선의 가운데) — 초록 십자 + 작은 원
+                    float cx = cw / 2, cy = Mathf.Min(fy, ch - 1), r = Mathf.Max(6, Mathf.Min(cw, ch) * 0.04f);
+                    p.strokeColor = new Color(0.3f, 0.95f, 0.45f, 0.9f); p.lineWidth = 1.5f;
+                    p.BeginPath(); p.MoveTo(new Vector2(cx - r * 1.6f, cy)); p.LineTo(new Vector2(cx + r * 1.6f, cy)); p.Stroke();
+                    p.BeginPath(); p.MoveTo(new Vector2(cx, cy - r * 1.6f)); p.LineTo(new Vector2(cx, cy + r * 1.6f)); p.Stroke();
+                    p.lineWidth = 2;
+                    p.BeginPath(); p.Arc(new Vector2(cx, cy), r, new Angle(0, AngleUnit.Degree), new Angle(360, AngleUnit.Degree)); p.Stroke();
+                }
             }
-            else
+            else if (_pivotMark)
             {
                 //가운데 기준(이펙트용): 캔버스 정가운데 십자선 + 작은 원
                 float cx = cw / 2, cy = ch / 2, r = Mathf.Max(6, Mathf.Min(cw, ch) * 0.04f);
@@ -141,6 +151,21 @@ namespace Kit.Tool
             Layout();
         }
 
+        //2026/12/02 : Ctrl + Space(와콤 펜 아래 버튼 등) + 끌기 = 확대 · 축소. 오른쪽 = 확대, 왼쪽 = 축소, 누른 곳 기준
+        //1배 이상은 도트가 뭉개지지 않게 정수 배, 1배 아래(큰 그림을 줄여 볼 때)는 끊기지 않고 부드럽게
+        private void ZoomDragTo(float x)
+        {
+            float want = _zoomDragStart * Mathf.Pow(2f, (x - _zoomDragX) / ZoomDragPixels);
+            float z = want >= 1f ? Mathf.Clamp(Mathf.Round(want), 1f, 64f) : Mathf.Clamp(want, ZoomMin, 1f);
+            if (Mathf.Abs(z - _zoom) < 0.0005f) return;
+            float old = _zoom;
+            var o0 = Origin();
+            var rel = (_zoomDragAt - o0) / old;
+            _zoom = z;
+            _pan = (_zoomDragAt - rel * _zoom) - Origin(false);
+            Layout();
+        }
+
         private Vector2 Origin(bool withPan = true)
         {
             float vw = _view.resolvedStyle.width, vh = _view.resolvedStyle.height;
@@ -226,6 +251,15 @@ namespace Kit.Tool
             _gridEl.MarkDirtyRepaint(); _overlay.MarkDirtyRepaint();
         }
 
+        //2026/12/02 : 기준점 표시 켜기 · 끄기
+        private void TogglePivotMark()
+        {
+            _pivotMark = !_pivotMark;
+            PlayerPrefs.SetInt("mori.editor.pivotMark", _pivotMark ? 1 : 0);
+            Refresh();
+            _overlay.MarkDirtyRepaint();
+        }
+
         private void ToggleGrid()
         {
             _grid = !_grid;
@@ -289,6 +323,7 @@ namespace Kit.Tool
             _gridBtn.EnableInClassList("ae-btn--on", _grid);
             if (_gridBtn2 != null) { _gridBtn2.EnableInClassList("ae-btn--on", _grid); _gridBtn2.text = _grid ? "격자 켬" : "격자 끔"; }
             if (_bgBtn != null) _bgBtn.text = "배경: " + BgNames[_bgMode];
+            if (_pivotMarkBtn != null) { _pivotMarkBtn.EnableInClassList("ae-btn--on", _pivotMark); _pivotMarkBtn.text = _pivotMark ? "기준점 켬" : "기준점 끔"; }
             _onionBtn.EnableInClassList("ae-btn--on", _onion);
             _onionBtn.text = _onion ? "켬" : "끔";
             _onionStyleBtn.text = OnionStyleNames[_onionStyle];

@@ -164,6 +164,9 @@ namespace Kit.Tool
         private int _bgMode = Mathf.Clamp(PlayerPrefs.GetInt("mori.editor.bg", 0), 0, 3);
         private static readonly string[] BgNames = { "어두운 체크", "밝은 체크", "흰색", "검정" };
         private Button _gridBtn2, _bgBtn;
+        //2026/12/02 : 기준점 표시 켜기 · 끄기 (보기 메뉴, 기억함)
+        private Button _pivotMarkBtn;
+        private bool _pivotMark = PlayerPrefs.GetInt("mori.editor.pivotMark", 1) == 1;
         private Vector2 _pan;
         private readonly List<Snap> _undo = new(), _redo = new();
         private const int UndoMax = 80;
@@ -207,7 +210,7 @@ namespace Kit.Tool
             "■ 캔버스 잠금(기본 켬): 가져와도 캔버스 크기가 안 바뀜. ‘맞추기:’ 그대로 · 알맞게(칸이 캔버스보다 크면 줄임 — 512 칸 → 512 캔버스 = 1:1) · 꽉 차게. 잠금을 끄면 넘치는 그림에 맞춰 캔버스를 키움.",
             "■ 여러 개 고르기: 타임라인의 프레임 번호 · 레이어 이름을 Ctrl+누르기(더하기/빼기) · Shift+누르기(범위). 칸을 Ctrl/Shift+누르면 같은 레이어에서 프레임 여러 개. 길이 · 삭제 · 복제 · 옮김 · 칸 버튼 · 레이어 속성이 고른 것 전부에.",
             "■ 단축키: 머리의 ‘단축키’ 에서 편집기의 모든 동작(도구 · 선택 · 프레임 · 칸 · 레이어 · 보기)을 바꿀 수 있어요. 가져오기 목록의 ✕ = 목록에서 빼기(파일은 그대로).",
-            "■ 선택: 사각선택(R) · 올가미(A) · 꺾은선(Q, 점 찍고 처음 점 · 두 번 누르기 · Enter 로 닫기). Shift = 더하기 · Alt = 빼기 · Ctrl+A 전체 · Ctrl+D 해제 · Ctrl+Shift+I 반전 · Delete 지우기. 선택 안에만 칠해져요.",
+            "■ 선택: 사각선택(R) · 올가미(A) · 꺾은선(Q, 점 찍고 처음 점 · 두 번 누르기 · Enter 로 닫기). 선택은 할 때마다 더해지고(겹쳐 선택) Alt 를 누르고 하면 그 부분이 빠져요 · 그냥 누르면 해제 · Ctrl+A 전체 · Ctrl+D 해제 · Ctrl+Shift+I 반전 · Delete 지우기. 선택 안에만 칠해져요.",
             "■ 복사 · 붙여넣기: Ctrl+C(고른 영역, 없으면 칸 전체) · Ctrl+X 잘라내기 · Ctrl+V 지금 레이어에 · Ctrl+Shift+V 새 레이어에. 붙인 그림은 바로 변형 상태 — 끌어서 맞추고 Enter. 다른 레이어 · 프레임 · 동작으로도.",
             "■ 레이어 통째로: 타임라인 레이어 이름을 Ctrl+누르기(하나씩) · Shift+누르기(범위)로 여럿 고르고 Ctrl+Alt+C → 다른 동작을 열고 Ctrl+Alt+V. 모든 프레임 그림 · 이어 쓰는 칸 · 레이어 속성까지 그대로.",
             "■ 자유 변형(Ctrl+T): 선택한 그림(없으면 고른 칸 전부). 상자 안 = 옮기기 · 모서리 = 크기(비율 유지, Shift = 자유) · 변 = 한쪽만 · Alt = 가운데 기준 · 반대편 너머로 끌면 뒤집기 · 방향키(Shift = 10px). 아래 칸에서 % 입력 · 또렷하게/부드럽게. Enter · Ctrl+T 확정 · Esc 취소.",
@@ -269,6 +272,11 @@ namespace Kit.Tool
 
         //───────── 보기 ─────────
         private const float ZoomMin = 1f / 16;
+        //2026/12/02 : 끌어서 확대 · 축소 (Ctrl + Space + 끌기). 이만큼 끌면 2배 · ½배
+        private const float ZoomDragPixels = 80f;
+        private bool _zoomDragging;
+        private Vector2 _zoomDragAt;
+        private float _zoomDragX, _zoomDragStart;
         private string ZoomText => _zoom >= 1 ? $"{_zoom:0}×" : $"{_zoom * 100:0}%";
 
         private static Texture2D _checkerTex, _checkerLightTex;
@@ -321,12 +329,13 @@ namespace Kit.Tool
         private Button _hiddenBtn;
 
         //───────── 선택 영역(사각 · 올가미 · 꺾은선) ─────────
-        //Shift = 더하기 · Alt = 빼기. Ctrl+A 전체 · Ctrl+D 해제 · Ctrl+Shift+I 반전 · Delete 지우기.
+        //기본 = 더하기 · Alt = 빼기(2026/12/02). Ctrl+A 전체 · Ctrl+D 해제 · Ctrl+Shift+I 반전 · Delete 지우기.
         //선택이 있으면 그림 도구는 선택 안에만 칠해짐.
         private bool[] _sel;                                  //W×H, null = 선택 없음(전체)
         private int _selL, _selT, _selR, _selB;                  //선택 영역 상자(끝 다음)
         private readonly List<(Vector2 a, Vector2 b)> _selSegs = new List<(Vector2, Vector2)>();
         private int _selMode;                                 //0 새로 · 1 더하기 · 2 빼기
+        private bool _selPlain;                               //2026/12/02 : 꾸밈키 없이 누름 — 끌지 않고 그냥 누르면 선택 해제
         private bool _selecting;
         private Vector2Int _selDragFrom, _selDragTo;
         private readonly List<Vector2> _lasso = new();
@@ -513,6 +522,9 @@ namespace Kit.Tool
         private Label _saveState;
         //마지막으로 저장한 시각(HH:mm). 아직 저장하지 않았으면 null
         private string _savedAt;
+        //2026/12/02 : 뒤에서 하는 자동 저장 (끝나면 결과 = 오류, 없으면 null)
+        private System.Threading.Tasks.Task<Exception> _saveTask;
+        private SaveJob _saveJob;
 
         //───────── 창(파일 열기 · 그림 설정 · 가져오기) ─────────
         //파일 열기 창. 왼쪽 분류 · 오른쪽 미리 그림 카드 · 아래 새 동작 줄
@@ -629,6 +641,7 @@ namespace Kit.Tool
             MenuItem(canvasMenu, "그림 설정…", () => ShowDlg(_canvasDlg), "캔버스 크기 · 발밑 선 · 기준점(발밑 · 가운데)");
             var viewMenu = Menu(hd, "보기");
             _gridBtn2 = MenuItem(viewMenu, "격자 켬", ToggleGrid, "픽셀 격자 켜기 · 끄기(확대했을 때 보이는 칸 선)");
+            _pivotMarkBtn = MenuItem(viewMenu, "기준점 켬", TogglePivotMark, "그림을 놓는 기준점 표시 켜기 · 끄기 — 분홍 = 가운데 기준, 초록 = 발밑 기준");
             _bgBtn = MenuItem(viewMenu, "배경: 어두운 체크", CycleBg, "작업 창 배경 바꾸기 — 어두운 체크 · 밝은 체크 · 흰색 · 검정");
             var sep = new VisualElement(); sep.AddToClassList("wb-sep"); hd.Add(sep);
             _fileChip = Btn(hd, "", OpenFiles, "눌러서 다른 그림 열기 · 새로 만들기");
@@ -657,9 +670,9 @@ namespace Kit.Tool
                 (Tool.LassoFill, "올가미 칠", "올가미 칠하기 (Shift+A) · 끌어서 그린 모양을 지금 색으로 채움 · Alt 누른 채 클릭 = 스포이드"),
                 (Tool.LassoErase, "올가미 지움", "올가미 지우기 (Shift+E) · 끌어서 그린 모양 안을 지움"),
                 (Tool.Line, "직선", "직선 (L)"), (Tool.Rect, "사각", "사각 (U) · Shift = 채운 사각"),
-                (Tool.SelRect, "사각선택", "사각 선택 (R) · Shift = 더하기 · Alt = 빼기 · 그냥 누르면 해제"),
-                (Tool.Lasso, "올가미", "올가미 (A) · 끌어서 그린 모양대로 선택"),
-                (Tool.Poly, "꺾은선", "꺾은선 선택 (Q) · 누를 때마다 꼭짓점 · 처음 점 · 두 번 누르기 · Enter = 닫기 · Backspace = 점 하나 빼기"),
+                (Tool.SelRect, "사각선택", "사각 선택 (R) · 끌 때마다 더해짐(겹쳐 선택) · Alt+끌기 = 그 부분 빼기 · 그냥 누르면 해제"),
+                (Tool.Lasso, "올가미", "올가미 (A) · 끌어서 그린 모양대로 선택 · 끌 때마다 더해짐 · Alt+끌기 = 그 부분 빼기 · 그냥 누르면 해제"),
+                (Tool.Poly, "꺾은선", "꺾은선 선택 (Q) · 닫을 때마다 더해짐 · Alt+첫 점 = 빼기 · 누를 때마다 꼭짓점 · 처음 점 · 두 번 누르기 · Enter = 닫기 · Backspace = 점 하나 빼기"),
                 (Tool.Hand, "손", "손 (H) · Space+드래그 · 오른쪽 드래그") })
             {
                 var tt = t;
@@ -937,11 +950,12 @@ namespace Kit.Tool
         }
 
         /// <summary>바뀐 게 있으면 저장(킷을 닫거나 플레이를 멈출 때).</summary>
-        public void SaveIfDirty() { if (_dirty && _key != null && !_readOnly) Save(); }
+        public void SaveIfDirty() { WaitSave(); if (_dirty && _key != null && !_readOnly) Save(); }
 
         public void Tick(float dt)
         {
             if (SaveOpen) SaveDlgTick(dt);
+            PollSave();              //2026/12/02 : 뒤에서 하던 자동 저장이 끝났으면 마무리
             if (!Open) return;
             Flush();                 //이번 화면에 그린 조각들을 한 번에
             TickAutoSave();          //손을 떼고 잠깐 뒤 자동 저장
