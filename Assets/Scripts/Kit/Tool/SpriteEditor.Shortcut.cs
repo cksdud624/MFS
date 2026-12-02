@@ -238,6 +238,8 @@ namespace Kit.Tool
                 case "selInvert": InvertSel(); break;
                 case "delSel": DeleteSel(); break;
                 case "transform": BeginTransform(); break;
+                case "flipH": FlipH(false); break;
+                case "flipHAll": FlipH(true); break;
                 case "copy": Copy(false); break;
                 case "cut": Copy(true); break;
                 case "paste": Paste(false); break;

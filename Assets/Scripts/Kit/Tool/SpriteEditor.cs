@@ -215,6 +215,7 @@ namespace Kit.Tool
             "■ 선택: 사각선택(R) · 올가미(A) · 꺾은선(Q, 점 찍고 처음 점 · 두 번 누르기 · Enter 로 닫기). 선택은 할 때마다 더해지고(겹쳐 선택) Alt 를 누르고 하면 그 부분이 빠져요 · 그냥 누르면 해제 · Ctrl+A 전체 · Ctrl+D 해제 · Ctrl+Shift+I 반전 · Delete 지우기. 선택 안에만 칠해져요.",
             "■ 복사 · 붙여넣기: Ctrl+C(고른 영역, 없으면 칸 전체) · Ctrl+X 잘라내기 · Ctrl+V 지금 레이어에 · Ctrl+Shift+V 새 레이어에. 붙인 그림은 바로 변형 상태 — 끌어서 맞추고 Enter. 다른 레이어 · 프레임 · 동작으로도.",
             "■ 레이어 통째로: 타임라인 레이어 이름을 Ctrl+누르기(하나씩) · Shift+누르기(범위)로 여럿 고르고 Ctrl+Alt+C → 다른 동작을 열고 Ctrl+Alt+V. 모든 프레임 그림 · 이어 쓰는 칸 · 레이어 속성까지 그대로.",
+            "■ 좌우 반전: Shift+H = 고른 칸(타임라인에서 여러 프레임 · 레이어를 고르면 전부, 선택 영역이 있으면 그 안만) · Ctrl+Shift+H = 동작 전체(모든 프레임 · 레이어). 캔버스 가운데(기준점) 기준이라 발밑이 그대로예요. Ctrl+Z 로 되돌려요.",
             "■ 자유 변형(Ctrl+T): 선택한 그림(없으면 고른 칸 전부). 상자 안 = 옮기기 · 모서리 = 크기(비율 유지, Shift = 자유) · 변 = 한쪽만 · Alt = 가운데 기준 · 반대편 너머로 끌면 뒤집기 · 방향키(Shift = 10px). 아래 칸에서 % 입력 · 또렷하게/부드럽게. Enter · Ctrl+T 확정 · Esc 취소.",
             "■ 레이어 이름: 타임라인의 이름을 두 번 누르면 바꾸기(Enter 확정 · Esc 취소). 저장 폴더: 머리의 ‘저장 폴더’.",
             "■ 캔버스는 최대 4096×4096(4K) — ‘파일’ 아래 크기 버튼(64 … FHD · 4K). 1배보다 작게 보려면 휠 · Ctrl+−(50% · 25% …).",
@@ -454,6 +455,7 @@ namespace Kit.Tool
             ("selRect", "사각 선택", "R", null), ("lasso", "올가미", "A", null), ("polyLasso", "꺾은선 선택", "Q", null),
             ("selAll", "전체 선택", "Ctrl+A", null), ("deselect", "선택 해제", "Ctrl+D", null), ("selInvert", "선택 반전", "Ctrl+Shift+I", null),
             ("transform", "자유 변형(옮기기 · 크기 — 고른 칸 전부)", "Ctrl+T", null), ("delSel", "선택 영역 지우기", "Delete", null),
+            ("flipH", "좌우 반전(고른 칸 — 선택 영역이 있으면 그 안만)", "Shift+H", null), ("flipHAll", "좌우 반전(동작 전체 — 모든 프레임 · 레이어)", "Ctrl+Shift+H", null),
             ("copy", "복사(고른 영역 · 없으면 칸 전체)", "Ctrl+C", null), ("cut", "잘라내기", "Ctrl+X", null),
             ("paste", "붙여넣기(지금 레이어)", "Ctrl+V", null), ("pasteNew", "새 레이어로 붙여넣기", "Ctrl+Shift+V", null),
             ("copyLayers", "레이어 통째 복사(고른 레이어들 · 모든 프레임)", "Ctrl+Alt+C", null), ("pasteLayers", "레이어 통째 끼워 넣기(다른 동작에도)", "Ctrl+Alt+V", null),
@@ -645,6 +647,9 @@ namespace Kit.Tool
             var editMenu = Menu(hd, "편집");
             MenuItem(editMenu, "되돌리기 (Ctrl+Z)", Undo, "한 단계 되돌리기");
             MenuItem(editMenu, "다시하기 (Ctrl+Y)", Redo, "되돌린 것 다시");
+            //좌우 반전 (2026/12/02): 반대 방향으로 그린 그림을 한 번에 돌려놓는다
+            MenuItem(editMenu, "좌우 반전 — 고른 칸 (Shift+H)", () => FlipH(false), "지금 칸(타임라인에서 Ctrl · Shift+누르기로 여러 프레임 · 레이어를 고르면 그 칸 전부)을 좌우로 뒤집기 — 선택 영역이 있으면 그 안의 그림만, 선택 상자 가운데 기준");
+            MenuItem(editMenu, "좌우 반전 — 동작 전체 (Ctrl+Shift+H)", () => FlipH(true), "이 동작의 모든 프레임 · 모든 레이어를 캔버스 가운데(기준점) 기준으로 좌우로 뒤집기 — 잠긴 레이어는 빼요");
             MenuItem(editMenu, "단축키 바꾸기…", ToggleKeys, "단축키 바꾸기 · 초기값 · 프리셋");
             var canvasMenu = Menu(hd, "캔버스");
             MenuItem(canvasMenu, "그림 설정…", () => ShowDlg(_canvasDlg), "캔버스 크기 · 발밑 선 · 기준점(발밑 · 가운데)");

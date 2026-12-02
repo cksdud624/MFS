@@ -10,6 +10,10 @@ namespace Kit.Tool
     public sealed partial class SpriteEditor
     {
         #region Private - Menu
+        //펼친 메뉴가 작업실 끝에서 떨어질 거리(px) · 위아래 모두 모자랄 때 줄여도 남길 높이(px)
+        private const float MenuEdgeMargin = 4f;
+        private const float MenuMinHeight = 80f;
+
         /// <summary>머리 줄에 펼침 메뉴 단추를 달고, 펼쳐지는 칸을 돌려준다. 칸의 모양은 KitStage.uss(ae-menu-pop)다.</summary>
         private VisualElement Menu(VisualElement bar, string label)
         {
@@ -27,8 +31,34 @@ namespace Kit.Tool
                 var tb = trigger.worldBound; var rb = Root.worldBound;
                 panel.style.left = tb.xMin - rb.xMin;
                 panel.style.top = tb.yMax - rb.yMin + 2;
+                panel.style.maxHeight = StyleKeyword.Null;
                 panel.style.display = DisplayStyle.Flex;
                 panel.BringToFront();
+                //아래로 펼치면 작업실 밖으로 잘리는 메뉴(화면 아래쪽 단추 — 레이어 줄의 ‘그릴 곳’ 등)는 위로 펼치고, 그래도 넘치면 화면 안에 맞춘다.
+                //펼친 칸의 크기는 다음 배치 때 정해지므로 그때 한 번 맞춘다 (2026/12/02 이식, 이관 목록 #11)
+                panel.RegisterCallback<GeometryChangedEvent>(FitMenu);
+                void FitMenu(GeometryChangedEvent _)
+                {
+                    panel.UnregisterCallback<GeometryChangedEvent>(FitMenu);
+                    float h = panel.resolvedStyle.height, w = panel.resolvedStyle.width, rh = rb.height, rw = rb.width;
+                    float down = tb.yMax - rb.yMin + 2, up = tb.yMin - rb.yMin - 2;
+                    if (down + h > rh - MenuEdgeMargin)
+                    {
+                        if (up - h >= MenuEdgeMargin) panel.style.top = up - h;
+                        else
+                        {
+                            //위아래 어느 쪽도 다 안 들어가면 넓은 쪽에 붙이고 높이를 줄인다
+                            bool useUp = up > rh - down;
+                            float room = Mathf.Max(MenuMinHeight, (useUp ? up : rh - down) - MenuEdgeMargin);
+                            panel.style.maxHeight = room;
+                            panel.style.overflow = Overflow.Hidden;
+                            panel.style.top = useUp ? up - Mathf.Min(h, room) : down;
+                        }
+                    }
+                    //오른쪽 끝을 넘으면 안으로 당긴다
+                    float left = tb.xMin - rb.xMin;
+                    if (left + w > rw - MenuEdgeMargin) panel.style.left = Mathf.Max(MenuEdgeMargin, rw - MenuEdgeMargin - w);
+                }
             };
             _menus.Add((trigger, panel));
             if (!_menuHooked)
