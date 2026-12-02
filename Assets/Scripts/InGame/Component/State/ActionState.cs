@@ -34,6 +34,8 @@ namespace InGame.Component.State
         private int _dashStepCount;
         //카운터로 그 자리에 얼려 둔 중인지 (mori-kit Counter Position Lock: 공중이어도 떨어지지 않고 멈춘다)
         private bool _counterFrozen;
+        //반격이 치는 시각(이번 단계 판정 중 가장 이른 것). 이 뒤가 후딜 — 카운터 대시 캔슬 (2026/12/02 되살림, 기획 결정)
+        private float _counterAttackHitTime;
         #endregion
 
         #region Init
@@ -77,6 +79,7 @@ namespace InGame.Component.State
             ReleaseCounterFreeze();
             ObjectContext.SetDashing(false);
             ObjectContext.SetAttacking(false);
+            ObjectContext.SetCounterAttackRecovering(false);
             //제자리 묶임만 끝나고 나가는 카운터는 자세를 남긴다 (남은 시간은 ObjectStateController가 센다)
             if (ObjectContext.CounterHoldRemain <= 0f)
                 ObjectContext.SetCountering(false);
@@ -93,6 +96,9 @@ namespace InGame.Component.State
                 case ActionType.Attack:
                 case ActionType.CounterAttack:
                     UpdateAttack();
+                    //반격이 치는 순간을 지나면 후딜: 플레이어는 여기서부터 대시로 끊을 수 있다 (2026/12/02 되살림, 기획 결정)
+                    if (ObjectContext.ActionType is ActionType.CounterAttack && _elapsed >= _counterAttackHitTime)
+                        ObjectContext.SetCounterAttackRecovering(true);
 
                     if (_elapsed < _attackTime) return;
 
@@ -192,6 +198,7 @@ namespace InGame.Component.State
             //휘두르던 도중이면 켜둔 판정도 같이 거둔다. 카운터 대기 중이었으면 대기도 거기서 끝난다
             ObjectContext.SetAttacking(false);
             ObjectContext.SetCountering(false);
+            ObjectContext.SetCounterAttackRecovering(false);
             CloseHitBoxes();
             SyncDirection();
 
@@ -260,6 +267,12 @@ namespace InGame.Component.State
 
             LoadHitBoxes(attackCommands);
             PlanBeatSync();
+
+            //반격이 치는 시각 = 가장 이른 판정 시작. 판정이 없으면 휘두르기 절반을 친 순간으로 본다 (2026/12/02 되살림, 기획 결정)
+            ObjectContext.SetCounterAttackRecovering(false);
+            _counterAttackHitTime = _attackTime * 0.5f;
+            for (int i = 0; i < _hitBoxes.Count; i++)
+                _counterAttackHitTime = i == 0 ? _hitBoxes[i].StartTime : Mathf.Min(_counterAttackHitTime, _hitBoxes[i].StartTime);
         }
 
         /// <summary>

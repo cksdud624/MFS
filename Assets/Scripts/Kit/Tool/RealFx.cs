@@ -100,6 +100,12 @@ namespace Kit.Tool
         public static Action<bool, int> SetSweepEase;
         /// <summary>(근경인지) 고른 빠르기 변화 프리셋 번호</summary>
         public static Func<bool, int> GetSweepEase;
+        /// <summary>(초) 작업실이 게임을 멈춰 두었어도 그동안 게임을 돌린다 (화면 연출 미리보기) (2026/12/02 화면 연출 이식)</summary>
+        public static Action<float> RunGameFor;
+        /// <summary>(근경인지) 압축 패턴의 화면 연출 (그림 이름, 규칙 이름). 비어 있으면 고화질 그림</summary>
+        public static Func<bool, (string art, string rule)> GetCompressCut;
+        /// <summary>(근경인지, 그림 이름, 규칙 이름) 압축 패턴의 화면 연출을 정한다. null이면 해제(고화질 그림으로)</summary>
+        public static Action<bool, string, string> SetCompressCut;
 
         /// <summary>실제로 해 보기를 맡은 쪽 (작업 오버레이가 넣는다)</summary>
         public static IRunner Runner;
@@ -145,9 +151,13 @@ namespace Kit.Tool
             if (_spriteArtVersion != ArtLib.Version) { ClearSprites(); _spriteArtVersion = ArtLib.Version; }
             var tex = a.At(Mathf.Max(0f, HeroMs));
             if (tex == null) return null;
-            if (Sprites.TryGetValue(tex, out var s) && s != null) return s;
             float fv = a.H > 0 ? a.Foot / (float)a.H : 0f;
             var pivot = a.Center ? new Vector2(0.5f, 0.5f) : new Vector2(0.5f, Mathf.Max(0f, fv));
+            //프리팹 레이어가 있으면 본체만 입히고 레이어는 게임과 같이 따로 그린다 (작업실 미리보기 레이어) (2026/12/02 레이어 프리팹 이식)
+            var body = KitLayerLive.BodySprites(HeroArt, pivot, MainClipExport.MainPpu);
+            int cut = body != null ? Array.IndexOf(a.Frames, tex) : -1;
+            if (cut >= 0 && cut < body.Length && body[cut] != null) return body[cut];
+            if (Sprites.TryGetValue(tex, out var s) && s != null) return s;
             s = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), pivot, MainClipExport.MainPpu, 0, SpriteMeshType.FullRect);
             s.name = "Kit Preview " + HeroArt;
             Sprites[tex] = s;

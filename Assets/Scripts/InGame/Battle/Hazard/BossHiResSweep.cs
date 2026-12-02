@@ -55,6 +55,8 @@ namespace InGame.Battle.Hazard
                 }
                 renderer.sortingOrder = baseOrder + orderOffset;
                 renderer.color = new Color(look.Brightness, look.Brightness, look.Brightness, 1f);
+                //레이어 프리팹: 압축 패턴 그림도 캐릭터와 같은 장치로 따로 그릴 레이어를 띄운다 (2026/12/02 킷 레이어 프리팹 · 프로그래머 확인 전)
+                go.AddComponent<InGame.Component.SpriteLayerFollower>().Init();
 
                 var anchor = new Vector2(spaceCenter.x, spaceCenter.y + look.OffsetY);
                 var view = GetViewRect();

@@ -60,6 +60,13 @@ namespace Kit.Tool
         public bool ShowPanel { get; private set; }
         /// <summary>게임 IMGUI 표시(박 점, 궁극기, 신호 원, 글자, 번쩍임) 보이기</summary>
         public bool ShowGui { get; private set; }
+        /// <summary>
+        /// 화면 비율 시험: 0이면 실제 게임 창 비율, 아니면 이 비율(폭 ÷ 높이)로 그린다. 미리보기 칸과 F4에서만 바뀌고 게임 창은 그대로다.
+        /// 카메라 비율도 같이 바뀌어서 그 비율의 모니터에서처럼 보인다
+        /// </summary>
+        public static float TestAspect { get; set; }
+        /// <summary>지금 칸에 그리는 비율 (폭 ÷ 높이)</summary>
+        public static float ShownAspect => TestAspect > 0f ? TestAspect : Screen.height > 0 ? (float)Screen.width / Screen.height : 16f / 9f;
         #endregion
 
         #region Init
@@ -91,7 +98,7 @@ namespace Kit.Tool
             }
             if (_cam == null || host == null || host.panel == null) return;
             int width = Mathf.Clamp(Screen.width, MinTextureSize, MaxTextureSize);
-            int height = Mathf.Clamp(Screen.height, MinTextureSize, MaxTextureSize);
+            int height = TestAspect > 0f ? Mathf.Clamp(Mathf.RoundToInt(width / TestAspect), MinTextureSize, MaxTextureSize) : Mathf.Clamp(Screen.height, MinTextureSize, MaxTextureSize);
             if (_camRt == null || _camRt.width != width || _camRt.height != height)
             {
                 if (_cam.targetTexture == _camRt) _cam.targetTexture = null;

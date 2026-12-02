@@ -76,15 +76,14 @@ namespace Kit.Tool
         {
             var a = ArtLib.Get(key);
             if (a == null || a.Frames == null || a.Frames.Length == 0) return null;
-            float step = 1000f / Mathf.Max(1f, fps);
-            var list = new List<Texture2D>();
-            for (int i = 0; i < a.Frames.Length; i++)
-            {
-                float ms = a.Ms != null && i < a.Ms.Length ? a.Ms[i] : step;
-                int copies = Mathf.Max(1, Mathf.RoundToInt(ms / step));
-                for (int k = 0; k < copies; k++) list.Add(a.Frames[i]);
-            }
-            return list.ToArray();
+            return ExpandedCuts(a, fps).Select(i => a.Frames[i]).ToArray();
+        }
+
+        /// <summary>펼친 순서대로 몇 번째 컷인지 (작업실 미리보기와 레이어 프리팹이 본체 장 ↔ 컷을 맞출 때 쓴다). 그림이 없으면 null (2026/12/02 레이어 프리팹 이식)</summary>
+        public static int[] ExpandedCuts(string key, float fps)
+        {
+            var a = ArtLib.Get(key);
+            return a == null || a.Frames == null || a.Frames.Length == 0 ? null : ExpandedCuts(a, fps);
         }
 
         /// <summary>압축 패턴 그림을 초당 fps장 기준으로 컷 길이를 펼쳐 메인 폴더에 내보낸다. 결과를 알리는 글을 돌려준다.</summary>
@@ -94,6 +93,8 @@ namespace Kit.Tool
                 .GroupBy(a => a.Key).ToDictionary(g => g.Key, g => g.Last());
             int done = 0, frames = 0;
             var missing = new List<string>();
+            var notes = new List<string>();
+            var written = new List<(string key, KitLayerExport.Split split, List<string> pngs, List<int> cuts)>();
             foreach (var (key, folder) in Slots)
             {
                 if (!anims.TryGetValue(key, out var a)) { missing.Add(key); continue; }
@@ -105,26 +106,60 @@ namespace Kit.Tool
                     File.Delete(old);
                     if (File.Exists(old + ".meta")) File.Delete(old + ".meta");
                 }
-                //컷 길이만큼 펼쳐서 쓴다. 같은 그림은 한 번만 PNG로 만들고 이어 쓴다
-                var expanded = Expanded(key, fps);
-                var pngOf = new Dictionary<Texture2D, byte[]>();
+                //‘프리팹’ 레이어가 있으면 본체에서 뺀다 (KitLayerExport) (2026/12/02 레이어 프리팹 이식)
+                KitLayerExport.Split split = null;
+                try { split = KitLayerExport.SplitLayers(key); }
+                catch (System.Exception e) { notes.Add($"{key}: 레이어를 나누지 못함({e.Message})"); }
+                if (split != null && split.Body.Count != a.Frames.Length) { notes.Add($"{key}: 컷 수가 맞지 않아 레이어를 나누지 않음(저장 직후면 잠시 뒤 다시)"); split = null; }
+                //컷 길이만큼 펼쳐서 쓴다. 같은 컷은 한 번만 PNG로 만들고 이어 쓴다
+                var expanded = ExpandedCuts(a, fps);
+                var pngOf = new Dictionary<int, byte[]>();
+                var paths = new List<string>();
+                var cuts = new List<int>();
                 for (int i = 0; i < expanded.Length; i++)
                 {
-                    if (!pngOf.TryGetValue(expanded[i], out var png)) pngOf[expanded[i]] = png = KitPng.Png(expanded[i]);
+                    int c = expanded[i];
+                    if (!pngOf.TryGetValue(c, out var png))
+                        pngOf[c] = png = split != null ? KitLayerExport.PngTopDown(split.Body[c], split.W, split.H) : KitPng.Png(a.Frames[c]);
                     if (png == null) continue;
-                    File.WriteAllBytes(Full($"{dir}/{key}_{i:00}.png"), png);
+                    string p = $"{dir}/{key}_{i:00}.png";
+                    File.WriteAllBytes(Full(p), png);
+                    paths.Add(p);
+                    cuts.Add(c);
                     frames++;
                 }
+                written.Add((key, split, paths, cuts));
                 done++;
             }
             AssetDatabase.Refresh();
+            //레이어 프리팹 (본체 PNG 를 가져온 뒤 — 같은 가져오기 설정으로 맞춘다)
+            foreach (var w in written)
+            {
+                try { var n = KitLayerExport.Apply(w.key, w.split, w.pngs, w.cuts); if (n.Length > 0) notes.Add(n); }
+                catch (System.Exception e) { notes.Add($"{w.key}: 레이어 프리팹 실패({e.Message})"); }
+            }
             string msg = done > 0 ? $"보스 연출 그림 {done}개({frames}장 · 초당 {fps:0}장 기준으로 컷 길이를 펼침) → {Root}. 플레이 중이면 다음 압축 패턴부터 바로 바뀌어요." : "내보낼 보스 연출 그림이 없어요.";
             if (missing.Count > 0) msg += $" 킷에 없는 그림: {string.Join(", ", missing)} (그림 이름을 이 키로 지어 주세요)";
+            if (notes.Count > 0) msg = string.Join("\n", notes) + "\n" + msg;
             return msg;
         }
         #endregion
 
         #region Private
+        //펼친 순서대로 몇 번째 컷인지. 2배 길이 컷은 같은 번호가 두 번 나온다
+        private static int[] ExpandedCuts(ArtLib.Anim a, float fps)
+        {
+            float step = 1000f / Mathf.Max(1f, fps);
+            var list = new List<int>();
+            for (int i = 0; i < a.Frames.Length; i++)
+            {
+                float ms = a.Ms != null && i < a.Ms.Length ? a.Ms[i] : step;
+                int copies = Mathf.Max(1, Mathf.RoundToInt(ms / step));
+                for (int k = 0; k < copies; k++) list.Add(i);
+            }
+            return list.ToArray();
+        }
+
         /// <summary>
         /// 시작 파일을 만든다. 그 PNG를 1/factor 크기로 줄여 첫 컷에 둔 킷 그림(이름: 키 · 12fps · 가운데)이다.
         /// 이미 있으면 건드리지 않는다.

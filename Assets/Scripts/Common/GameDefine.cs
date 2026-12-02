@@ -187,6 +187,14 @@ namespace Common
         public const string AssetPathFxErodeShader = AssetPathFx + "FxErode.shader";
         //그림 트랙 폴더 안에서 초당 장 수를 적는 파일
         public const string AssetNameFxClipFps = "_fps.txt";
+        //레이어 프리팹(SpriteLayerSet). 폴더째 읽는다. 킷 ‘게임에 넣기’가 (그림 이름).prefab으로 만든다 (2026/12/02 킷 레이어 프리팹 · 프로그래머 확인 전)
+        public const string AssetPathFxLayers = AssetPathFx + "Layers/";
+        //이펙트 정렬 레이어만 비추는 자체 조명. 없으면 이펙트 레이어는 프리팹 안 라이트만 받는다
+        public const string AssetPathFxOwnLight = AssetPathFx + "OwnLight.prefab";
+        //화면 연출 그림(ScreenCutArt)과 규칙(ScreenCutRule). 쓸 때 (이름).asset으로 읽는다 (2026/12/02 킷 화면 연출 · 프로그래머 확인 전)
+        public const string AssetPathFxScreenCuts = AssetPathFx + "ScreenCuts/";
+        public const string AssetPathFxScreenCutRules = AssetPathFxScreenCuts + "Rules/";
+        public const string AssetExtensionAsset = ".asset";
         //전투 화면 판(BattleStageView, UI Toolkit)의 기본 테마
         public const string AssetPathBattleStageTheme = AssetPathUI + "BattleStageTheme.tss";
         //플레이 중에 손으로 맞추는 설정 에셋 (ScriptableObject)
@@ -222,6 +230,16 @@ namespace Common
         public const int SortingOrderAttackShape = 3000;
         //한 구간에 들어갈 수 있는 개수. 넘어가면 다음 구간을 침범하므로 처음으로 돌린다
         public const int SortingOrderRange = 1000;
+        //이펙트 정렬 레이어 (Effect Back 셋 = Foreground 뒤, Effect 셋 = 맨 앞). 씬의 글로벌 라이트 대상에서 빼서, 자체 조명(Fx/OwnLight)과 프리팹 안 라이트만 받는다.
+        //어두운 맵에서도 이펙트와 연출을 따로 밝힐 수 있다. 순서는 SpriteLayerSet.Depth(Body 다음)와 같다 (2026/12/02 킷 레이어 프리팹 · 프로그래머 확인 전)
+        public static readonly string[] SortingLayerEffects = { "Effect Back", "Effect Back_1", "Effect Back_2", "Effect", "Effect_1", "Effect_2" };
+        //레이어 프리팹이 본체마다 띄우는 정렬 숫자 칸. 같은 이펙트 레이어에서 두 캐릭터의 레이어가 같은 숫자로 겹쳐 깜빡이지 않게 한다
+        public const int SpriteLayerBandStep = 10;
+        public const int SpriteLayerBandCount = 100;
+        //화면 연출이 이펙트 정렬 레이어 안에서 그리는 순서. 레이어 프리팹 숫자 칸(SpriteLayerBandStep × Count)보다 위에 둔다 (2026/12/02 킷 화면 연출 · 프로그래머 확인 전)
+        public const int ScreenCutSortingOrder = 1000;
+        //화면 연출이 재생하는 동안 흐를 수 있는 최대 거리(화면 폭 비율). 110F 캔버스의 여유(양쪽 5%) 안이다
+        public const float ScreenCutMaxDrift = 0.1f;
         #endregion
 
         #region Physics

@@ -88,22 +88,41 @@ namespace Kit.Tool
             }
             if (jobs.Count == 0) return "메인 칸에 맞는 그림(hero- · foe-)이 없어요.";
 
+            //1-2) 레이어 프리팹: ‘프리팹’ 레이어가 있는 그림은 본체 / 레이어로 나눈다 (모든 그림 공통 — KitLayerExport) (2026/12/02 레이어 프리팹 이식)
+            var splits = new Dictionary<string, KitLayerExport.Split>();
+            var notes = new List<string>();
+            foreach (var a in jobs.Select(j => j.a).Distinct())
+            {
+                KitLayerExport.Split split;
+                try { split = KitLayerExport.SplitLayers(a.Key); }
+                catch (Exception e) { notes.Add($"{a.Key}: 레이어를 나누지 못함({e.Message})"); continue; }
+                if (split == null) continue;
+                if (split.Body.Count != a.Frames.Length) { notes.Add($"{a.Key}: 컷 수가 맞지 않아 레이어를 나누지 않음(저장 직후면 잠시 뒤 다시)"); continue; }
+                splits[a.Key] = split;
+            }
+
             //2) 스프라이트를 쓴다. 같은 파일에 덮어써서 GUID 를 유지한다
             var pngs = new Dictionary<string, List<string>>();
+            var cutsOf = new Dictionary<string, List<int>>();
             foreach (var a in jobs.Select(j => j.a).Distinct())
             {
                 string dir = $"{SpriteRoot}/{Safe(a.Key)}";
                 Directory.CreateDirectory(Full(dir));
                 var list = new List<string>();
+                var cuts = new List<int>();
+                splits.TryGetValue(a.Key, out var split);
                 for (int i = 0; i < a.Frames.Length; i++)
                 {
-                    var png = KitPng.Png(a.Frames[i]);
+                    //프리팹 레이어를 뺀 본체만 쓴다
+                    var png = split != null ? KitLayerExport.PngTopDown(split.Body[i], split.W, split.H) : KitPng.Png(a.Frames[i]);
                     if (png == null) continue;
                     string p = $"{dir}/{Safe(a.Key)}_{i:00}.png";
                     File.WriteAllBytes(Full(p), png);
                     list.Add(p);
+                    cuts.Add(i);
                 }
                 pngs[a.Key] = list;
+                cutsOf[a.Key] = cuts;
             }
             AssetDatabase.Refresh();
             float ppu = MainPpu;
@@ -161,7 +180,20 @@ namespace Kit.Tool
                 else { EditorUtility.SetDirty(clip); updated++; }
             }
             AssetDatabase.SaveAssets();
-            return $"메인 클립 새로 {made}개 · 고침 {updated}개(원본은 킷 백업/메인클립) · 스프라이트 → {SpriteRoot} (PPU {ppu:0.##}). 새 클립을 게임에서 쓰려면 Addressables 주소(번호/이름 소문자)가 있어야 해요 — 이미 있던 클립은 그대로 연결돼요.";
+
+            //4) 레이어 프리팹 (본체 PNG 를 가져온 뒤 — 같은 가져오기 설정으로 맞춘다. 프리팹 레이어가 없어진 그림은 컷 목록을 비운다)
+            foreach (var a in jobs.Select(j => j.a).Distinct())
+            {
+                splits.TryGetValue(a.Key, out var split);
+                try
+                {
+                    var n = KitLayerExport.Apply(a.Key, split, pngs[a.Key], cutsOf[a.Key]);
+                    if (n.Length > 0) notes.Add(n);
+                }
+                catch (Exception e) { notes.Add($"{a.Key}: 레이어 프리팹 실패({e.Message})"); }
+            }
+            string layerNote = notes.Count > 0 ? string.Join("\n", notes) + "\n" : "";
+            return layerNote + $"메인 클립 새로 {made}개 · 고침 {updated}개(원본은 킷 백업/메인클립) · 스프라이트 → {SpriteRoot} (PPU {ppu:0.##}). 새 클립을 게임에서 쓰려면 Addressables 주소(번호/이름 소문자)가 있어야 해요 — 이미 있던 클립은 그대로 연결돼요.";
         }
         #endregion
 

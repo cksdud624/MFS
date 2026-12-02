@@ -3,6 +3,7 @@ using Common;
 using Cysharp.Threading.Tasks;
 using InGame.Battle.Feel;
 using InGame.Battle.Hazard;
+using InGame.Fx;
 using UnityEngine;
 using static Common.GameDefine;
 
@@ -56,24 +57,34 @@ namespace InGame.Component.Controller.Boss.Commands
                     var settings = BossCompressSweepSettings.Current;
                     bool front = settings.KindAt(cycle) == BossCompressSweepSettings.Kind.Front;
                     string sweepFolder = front ? SpecCompressFrontImagePath : SpecCompressBackImagePath;
-                    var sweepFrames = await BossHiResSweep.LoadFrames(Global.Instance.AssetManager, sweepFolder);
-                    if (sweepFrames.Length > 0)
+                    var look = front ? settings.Front : settings.Back;
+                    //그림 설정에 화면 연출(그림 + 규칙)을 정해 두었으면 고화질 그림 대신 화면 연출로 간다. 없거나 못 읽으면 고화질 그림 그대로 (2026/12/02 킷 화면 연출 · 프로그래머 확인 전)
+                    var cut = look.UsesCut ? await ScreenCutPlayer.Load(Global.Instance.AssetManager, look.CutArt, look.CutRule) : null;
+                    bool useCut = cut != null && cut.IsValid;
+                    //하나만 읽혔으면 놓고 고화질 그림으로 간다
+                    if (cut != null && !useCut) cut.Release(Global.Instance.AssetManager);
+                    var sweepFrames = useCut ? System.Array.Empty<Sprite>() : await BossHiResSweep.LoadFrames(Global.Instance.AssetManager, sweepFolder);
+                    if (useCut || sweepFrames.Length > 0)
                     {
                         //그림이 지나가는 동안 몸은 숨기고 맵 안의 도착 구석으로 바로 옮겨 둔다. 맵 밖으로 날려 보내면 지형에 갇힐 수 있다
                         hiddenRenderers = HideRenderers(renderers);
                         Teleport(boss, corner);
-                        var look = front ? settings.Front : settings.Back;
                         float travel = Mathf.Max(SpecCompressMinTravelBeats, look.TravelBeats) * BeatSeconds;
+                        //화면 연출은 물체가 화면에 들어온 뒤부터 재생하므로 재생 길이만큼 더 유지한다
+                        float cutSeconds = useCut ? cut.Art.TotalHolds / Mathf.Max(1f, cut.Rule.Fps) : 0f;
                         //그림이 길게 지나가도 좁힌 맵이 먼저 풀리지 않게 유지를 늘린다
-                        boss.Battle.ExtendSqueezeHold(Time.time + travel + SpecCompressHoldMarginBeats * BeatSeconds, BossAirMotion.Beats(BossSqueezeLeadBeats));
+                        boss.Battle.ExtendSqueezeHold(Time.time + travel + cutSeconds + SpecCompressHoldMarginBeats * BeatSeconds, BossAirMotion.Beats(BossSqueezeLeadBeats));
                         try
                         {
-                            await BossHiResSweep.Play(sweepFrames, GetSpaceCenter(boss), side, look, renderers.Length > 0 ? renderers[0] : null,
-                                front ? SpecCompressSortOffset : -SpecCompressSortOffset, settings.Fps, travel, cancellationToken);
+                            if (useCut) await BossScreenCutSweep.Play(cut.Rule, cut.Art, GetSpaceCenter(boss), side, look, travel, cancellationToken);
+                            else
+                                await BossHiResSweep.Play(sweepFrames, GetSpaceCenter(boss), side, look, renderers.Length > 0 ? renderers[0] : null,
+                                    front ? SpecCompressSortOffset : -SpecCompressSortOffset, settings.Fps, travel, cancellationToken);
                         }
                         finally
                         {
-                            BossHiResSweep.ReleaseFrames(Global.Instance.AssetManager, sweepFolder);
+                            if (useCut) cut.Release(Global.Instance.AssetManager);
+                            else BossHiResSweep.ReleaseFrames(Global.Instance.AssetManager, sweepFolder);
                         }
                         //그림이 화면 밖으로 다 나간 뒤 다음 박에 맞춰 도트 결투자가 들어온다. 박 중간에 끝나도 리듬이 어긋나지 않게 한다
                         float enterAt = boss.Battle.Beat.TimeOf(System.Math.Ceiling(boss.Battle.Beat.Now - 1e-6));
@@ -293,6 +304,25 @@ namespace InGame.Component.Controller.Boss.Commands
         private static async UniTaskVoid PlayPreviewSweep(ControllerBossAI boss, bool front, float direction)
         {
             var assets = Global.Instance.AssetManager;
+            //화면 연출로 정해 두었으면 그것으로 (2026/12/02 킷 화면 연출 · 프로그래머 확인 전)
+            var cutLook = front ? BossCompressSweepSettings.Current.Front : BossCompressSweepSettings.Current.Back;
+            if (cutLook.UsesCut)
+            {
+                var cut = await ScreenCutPlayer.Load(assets, cutLook.CutArt, cutLook.CutRule);
+                try
+                {
+                    if (cut.IsValid && boss != null)
+                    {
+                        await BossScreenCutSweep.Play(cut.Rule, cut.Art, GetSpaceCenter(boss), direction, cutLook,
+                            Mathf.Max(SpecCompressMinTravelBeats, cutLook.TravelBeats) * BeatSeconds, boss.GetCancellationTokenOnDestroy());
+                        return;
+                    }
+                }
+                finally
+                {
+                    cut.Release(assets);
+                }
+            }
             string folder = front ? SpecCompressFrontImagePath : SpecCompressBackImagePath;
             var frames = await BossHiResSweep.LoadFrames(assets, folder);
             try

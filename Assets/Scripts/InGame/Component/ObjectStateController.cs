@@ -171,10 +171,14 @@ namespace InGame.Component
         private void OnDash()
         {
             if (_dashStack <= 0 || Time.time < _dashReadyTime) return;
-            //카운터로 제자리에 묶인 동안은 대시로 빠질 수 없다 (mori-kit)
-            if (_stateMachine.CurrentKey == FSMState.Action && _objectContext.ActionType == ActionType.Counter) return;
-            //반격을 대시로 끊으면 반격 중의 무적까지 같이 풀리므로 받지 않는다
-            if (IsCounterAttacking) return;
+            //카운터 대시 캔슬 (플레이어만) (2026/12/02 되살림, 기획 결정):
+            // · 카운터로 제자리에 묶인 동안 대시를 누르면 카운터를 접고 대시로 나간다. 카운터 자세 · 남은 받아내기 · 둘레 타격은 없어지고
+            //   카운터 충전 · 재사용 대기는 이미 쓴 그대로 남는다 (판단이 틀린 대가로 대시 충전까지 쓴다)
+            // · 반격은 치는 순간까지는 끊을 수 없고, 후딜부터 대시로 끊을 수 있다. 끊는 순간 반격 무적은 풀린다 — 의도된 대가
+            //결투자 등 다른 오브젝트는 그대로: 카운터 묶임 · 반격 중에는 대시를 받지 않는다
+            bool player = _objectContext.Team == Team.Player;
+            if (!player && _stateMachine.CurrentKey == FSMState.Action && _objectContext.ActionType == ActionType.Counter) return;
+            if (IsCounterAttacking && !(player && _objectContext.IsCounterAttackRecovering)) return;
             switch (_stateMachine.CurrentKey)
             {
                 case FSMState.Damage:

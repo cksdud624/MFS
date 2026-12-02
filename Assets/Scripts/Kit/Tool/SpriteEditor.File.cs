@@ -126,12 +126,16 @@ namespace Kit.Tool
                 _path = Path.Combine(ArtLib.Dir, k + ".psd");
                 _once = k.StartsWith("hero-attack") || k == "foe-ko" || k == "hero-down" || FlowOnce(k);
                 _fps = 60;
+                //화면 연출은 늘 110F 캔버스(16:9 화면 1920×1080 + 둘레 10%)로 시작한다 (2026/12/02 화면 연출 이식)
+                if (IsCutKey(k)) { _wField.SetValueWithoutNotify(CutW); _hField.SetValueWithoutNotify(CutH); _fps = CutFps; }
                 NewDoc();
                 _foot = SharedFoot(k);                 //같은 캐릭터의 다른 그림과 같은 발밑 선으로 시작
                 _centerPivot = false;
                 Say($"새 그림 {k} ({_canvasW}×{_canvasH}) — 저장하면 {Path.GetFileName(_path)} 로 만들어져요.");
             }
             _loop = !_once;
+            //화면 연출은 화면 가운데 기준이고 발밑 선이 없다
+            if (IsCutKey(k)) { _centerPivot = true; _foot = 0; }
             _foot = Mathf.Clamp(_foot, 0, Math.Max(0, _canvasH - 1));
             _footField?.SetValueWithoutNotify(_foot);
             PaintPivot();

@@ -165,7 +165,7 @@ namespace Kit.Tool
         private static readonly string[] BgNames = { "어두운 체크", "밝은 체크", "흰색", "검정" };
         private Button _gridBtn2, _bgBtn;
         //2026/12/02 : 기준점 표시 켜기 · 끄기 (보기 메뉴, 기억함)
-        private Button _pivotMarkBtn;
+        private Button _pivotMarkBtn, _pivotMarkBtn2;
         private bool _pivotMark = PlayerPrefs.GetInt("mori.editor.pivotMark", 1) == 1;
         private Vector2 _pan;
         private readonly List<Snap> _undo = new(), _redo = new();
@@ -183,6 +183,8 @@ namespace Kit.Tool
         private TextField _keyField;
         private readonly Dictionary<Tool, Button> _toolBtns = new();
         private readonly Button _mirrorBtn, _gridBtn, _onionBtn, _playBtn, _loopBtn, _pinBtn, _clipBtn, _visBtn, _lockBtn;
+        //레이어 프리팹 켜기 · 끄기, 그릴 곳(정렬 레이어) 메뉴 단추 (2026/12/02 레이어 프리팹 이식)
+        private readonly Button _prefabBtn, _depthBtn;
         private readonly ColorPanel _colors;
         private readonly VisualElement _importList;
         private IntegerField _cellW, _cellH;
@@ -274,6 +276,9 @@ namespace Kit.Tool
         private const float ZoomMin = 1f / 16;
         //2026/12/02 : 끌어서 확대 · 축소 (Ctrl + Space + 끌기). 이만큼 끌면 2배 · ½배
         private const float ZoomDragPixels = 80f;
+        //머리 줄 파일 칩: 줄어드는 최소 폭과, 저장 상태를 길게 보일 때 칩에 남겨 둘 폭 (2026/12/02)
+        private const float FileChipMinWidth = 60f;
+        private const float FileChipRoom = 160f;
         private bool _zoomDragging;
         private Vector2 _zoomDragAt;
         private float _zoomDragX, _zoomDragStart;
@@ -520,6 +525,10 @@ namespace Kit.Tool
         private Button _fileChip;
         //저장 상태(바뀜 · 자동 저장됨 시각)
         private Label _saveState;
+        //머리 줄 한 줄 유지: 머리 줄과 저장 상태의 긴 문구 · 짧은 문구 (2026/12/02)
+        private VisualElement _hdBar;
+        private string _saveFull = "";
+        private string _saveShort = "";
         //마지막으로 저장한 시각(HH:mm). 아직 저장하지 않았으면 null
         private string _savedAt;
         //2026/12/02 : 뒤에서 하는 자동 저장 (끝나면 결과 = 오류, 없으면 null)
@@ -564,7 +573,7 @@ namespace Kit.Tool
         private int _newW = 64, _newH = 64;
         //크기를 목록에서 고르지 않고 직접 적는지
         private bool _newCustomSize;
-        private static readonly (string name, string prefix)[] NewCats = { ("플레이어", "hero-"), ("결투자", "foe-"), ("보스 연출", "boss-"), ("이펙트 그림", ""), ("동료", "ally-") };
+        private static readonly (string name, string prefix)[] NewCats = { ("플레이어", "hero-"), ("결투자", "foe-"), ("보스 연출", "boss-"), ("화면 연출", CutPrefix), ("이펙트 그림", ""), ("동료", "ally-") };
         private static readonly (string name, int w, int h)[] NewSizes = { ("64 × 64", 64, 64), ("128 × 128", 128, 128), ("256 × 256", 256, 256), ("512 × 512", 512, 512), ("1920 × 1080 (FHD)", 1920, 1080), ("3840 × 2160 (4K)", 3840, 2160) };
 
         //───────── 파일 열기 창: 미리 그림 ─────────
@@ -642,6 +651,8 @@ namespace Kit.Tool
             var viewMenu = Menu(hd, "보기");
             _gridBtn2 = MenuItem(viewMenu, "격자 켬", ToggleGrid, "픽셀 격자 켜기 · 끄기(확대했을 때 보이는 칸 선)");
             _pivotMarkBtn = MenuItem(viewMenu, "기준점 켬", TogglePivotMark, "그림을 놓는 기준점 표시 켜기 · 끄기 — 분홍 = 가운데 기준, 초록 = 발밑 기준");
+            //화면 연출(cut-) 그림의 화면 비율 가이드 (2026/12/02 화면 연출 이식)
+            _cutGuideBtn = MenuItem(viewMenu, "화면 가이드 켬", ToggleCutGuide, "화면 연출 그림의 화면 비율 가이드 보이기 · 숨기기 — 흰 = 화면 100F(16:9), 하늘 = 16:10, 주황 = 21:9, 캔버스 끝 = 110F(흐르기 · 흔들림 여유)");
             _bgBtn = MenuItem(viewMenu, "배경: 어두운 체크", CycleBg, "작업 창 배경 바꾸기 — 어두운 체크 · 밝은 체크 · 흰색 · 검정");
             var sep = new VisualElement(); sep.AddToClassList("wb-sep"); hd.Add(sep);
             _fileChip = Btn(hd, "", OpenFiles, "눌러서 다른 그림 열기 · 새로 만들기");
@@ -653,6 +664,20 @@ namespace Kit.Tool
             gameExportBtn.AddToClassList("wb-blue");
             Btn(hd, "저장", OpenSaveDlg, "작업 원본(PSD) 저장 — 창에서 미리 보고 저장 · 저장 폴더 열기(Ctrl+S = 창 없이 바로 저장)", "ae-btn--main");
             if (!full) Btn(hd, "닫기 (F3)", Hide, "닫기(자동 저장)");
+            //2026/12/02 : 머리 줄은 되도록 한 줄 — 모자라면 파일 칩(… 줄임)과 저장 상태(긴 문구 → 짧은 문구 → 점만)만 줄어든다.
+            //점만 남겨도 안 들어갈 만큼 좁으면 그때만 두 줄로 접는다(단추가 잘리지 않게). 계산은 FitSaveState
+            hd.style.flexWrap = Wrap.NoWrap;
+            foreach (var c in hd.Children()) c.style.flexShrink = 0;
+            hdGap.style.flexShrink = 1;
+            _fileChip.style.flexShrink = 1;
+            _fileChip.style.minWidth = FileChipMinWidth;
+            _fileChip.style.overflow = Overflow.Hidden;
+            _fileChip.style.whiteSpace = WhiteSpace.NoWrap;
+            _fileChip.style.textOverflow = TextOverflow.Ellipsis;
+            _saveState.style.overflow = Overflow.Hidden;
+            _saveState.style.whiteSpace = WhiteSpace.NoWrap;
+            _hdBar = hd;
+            hd.RegisterCallback<GeometryChangedEvent>(_ => FitSaveState());
             _helpBox = El(Root, "ae-help");
             _helpBox.style.display = DisplayStyle.None;
             foreach (var line in HelpLines) Lbl(_helpBox, line, "ae-help-l");
@@ -760,6 +785,7 @@ namespace Kit.Tool
             _playBtn = Btn(pc, "▶ 재생", TogglePlay, "재생 · 정지 (Space)");
             Btn(pc, "▶", () => GoToFrame(_frameIndex + 1), "다음 프레임 ( . )");
             Btn(pc, "▶|", () => GoToFrame(_frames.Count - 1), "마지막 프레임");
+            _pivotMarkBtn2 = Btn(pc, "기준점", TogglePivotMark, "기준점 표시 켜기 · 끄기 — 분홍 = 가운데 기준, 초록 = 발밑 기준 (보기 메뉴와 같음)");      //2026/12/02 : 바로 누를 수 있게
             _loopBtn = Btn(pc, "반복", () => { _loop = !_loop; _once = !_loop; _dirty = true; PushLive(); Refresh(); }, "반복 재생 / 한 번만(마지막에서 멈춤) — 게임에도 그대로");
             Lbl(pc, "길이", "ae-k");
             _durField = Int(pc, 6);
@@ -858,10 +884,22 @@ namespace Kit.Tool
             //안쪽 묶음 없이 한 줄에 바로 늘어놓는다. 묶음으로 두면 접히며 아래가 타임라인에 가려진다
             _rowName = new TextField(); _rowName.AddToClassList("ae-text"); _rowProps.Add(_rowName);
             _rowName.style.flexGrow = 0; _rowName.style.width = 96; _rowName.style.minWidth = 60;
-            _rowName.RegisterCallback<FocusOutEvent>(_ => { if (CurRow != null && !_readOnly && _rowName.value != CurRow.Name && _rowName.value.Trim().Length > 0) { SnapStruct(); CurRow.Name = UniqueRowName(_rowName.value.Trim(), CurRow); _rowName.SetValueWithoutNotify(CurRow.Name); _dirty = true; RebuildTimeline(); } });
+            //이름 칸은 표시(프리팹 · 그릴 곳)를 뺀 이름만 보이고 고친다. 고쳐도 표시는 그대로 남는다 (2026/12/02 레이어 프리팹 이식)
+            _rowName.RegisterCallback<FocusOutEvent>(_ => { if (CurRow != null && !_readOnly && _rowName.value.Trim() != KitLayerExport.LayerName(CurRow.Name) && _rowName.value.Trim().Length > 0) { SnapStruct(); CurRow.Name = UniqueRowName(KitLayerExport.RenameKeepingTags(CurRow.Name, _rowName.value.Trim()), CurRow); _rowName.SetValueWithoutNotify(KitLayerExport.LayerName(CurRow.Name)); _dirty = true; RebuildTimeline(); } });
             _visBtn = Btn(_rowProps, "보임", () => { if (CurRow == null) return; bool v = !CurRow.Visible; RowProp(r => r.Visible = v); }, "보이기 · 숨기기(고른 레이어 모두)");
             _lockBtn = Btn(_rowProps, "잠금", () => { if (CurRow == null) return; bool v = !CurRow.Locked; RowProp(r => r.Locked = v); }, "잠그면 그려지지 않음(고른 레이어 모두)");
             _clipBtn = Btn(_rowProps, "클리핑", () => { if (CurRow == null) return; bool v = !CurRow.Clip; RowProp(r => r.Clip = v); }, "아래 레이어에 클리핑(고른 레이어 모두)");
+            //이 레이어를 본체와 따로(레이어 프리팹) 게임에 넣기 — 레이어마다 라이트 · 볼륨을 고를 수 있게. 이름 끝에 ‘· 프리팹’ 으로 저장한다(포토샵에서도 남는다) (2026/12/02 레이어 프리팹 이식)
+            _prefabBtn = Btn(_rowProps, "프리팹", () => { if (CurRow == null) return; bool v = !KitLayerExport.IsPrefabLayer(CurRow.Name); RowProp(r => r.Name = UniqueRowName(KitLayerExport.WithPrefabTag(r.Name, v), r)); RebuildTimeline(); }, "켜면 이 레이어는 본체 클립에서 빠지고 ‘레이어 프리팹’ 으로 따로 게임에 들어가요 — 프리팹에서 레이어마다 라이트 · 볼륨을 고를 수 있어요(고른 레이어 모두)");
+            //그릴 곳(정렬 레이어): 본체 · 이펙트 뒤(Effect Back · _1 · _2) · 이펙트 앞(Effect · _1 · _2). 이펙트를 고르면 씬 조명 대신 자체 조명만 받고 ‘프리팹’ 도 켜진다
+            var depthMenu = Menu(_rowProps, "그릴 곳");
+            _depthBtn = _menus[_menus.Count - 1].trigger;
+            _depthBtn.tooltip = "이 레이어를 게임에서 어느 정렬 레이어에 그릴지(고른 레이어 모두) — 이펙트 레이어는 씬 조명(글로벌 라이트) 대신 자체 조명만 받아요";
+            for (int di = 0; di < DepthLabels.Length; di++)
+            {
+                var depth = (InGame.Fx.SpriteLayerSet.Depth)di;
+                MenuItem(depthMenu, DepthLabels[di], () => { if (CurRow == null) return; RowProp(r => r.Name = UniqueRowName(KitLayerExport.WithDepth(r.Name, depth), r)); RebuildTimeline(); }, di == 0 ? "본체와 같은 곳(씬 조명을 받음)" : "이 정렬 레이어에 그리고 자체 조명만 받아요");
+            }
             Lbl(_rowProps, "불투명도", "ae-k");
             _rowOpacityField = Int(_rowProps, 100);
             _rowOpacityField.RegisterValueChangedCallback(e => { if (CurRow == null || _readOnly) return; double v = Mathf.Clamp(e.newValue, 0, 100) / 100.0; RowProp(r => r.Opacity = v); });
@@ -885,7 +923,7 @@ namespace Kit.Tool
 
             //가져오기: 창으로(파일 ▸ 가져오기). Fight/import 폴더의 PNG · JPG · PSD
             _importListDlg = Dlg("가져오기", 680, out var importCard);
-            Sec(importCard, "가져오기", "import 폴더에 그림(PNG · JPG · PSD)을 넣고 ‘가져오기…’ — 창에서 넣는 방식 · 칸 · 맞추기 · 정렬을 고르고 미리 보며 가져와요");
+            Sec(importCard, "가져오기", "import 폴더에 그림(PNG · JPG · PSD)을 넣고 ‘가져오기…’ — 창에서 넣는 방식 · 칸 · 맞추기 · 정렬을 고르고 미리 보며 가져와요. PNG 를 폴더째 넣으면 한 장씩 새 프레임으로 들어가요");
             var ib = El(importCard, "ae-wrap");
             Btn(ib, "폴더 열기", () => { Directory.CreateDirectory(ImportDir); Application.OpenURL("file:///" + ImportDir.Replace('\\', '/')); BuildImports(); }, "탐색기에서 import 폴더 열기 — 여기에 파일을 넣으세요");
             Btn(ib, "새로 고침", BuildImports, "목록 다시 읽기");

@@ -69,6 +69,7 @@ namespace Kit.Tool
                 p.lineWidth = 2;
                 p.BeginPath(); p.Arc(new Vector2(cx, cy), r, new Angle(0, AngleUnit.Degree), new Angle(360, AngleUnit.Degree)); p.Stroke();
             }
+            if (_cutGuide && IsCutKey(_key)) DrawCutGuide(p, cw, ch);
             if (_mirror) { p.strokeColor = new Color(0.4f, 0.9f, 1f, 0.6f); p.BeginPath(); p.MoveTo(new Vector2(cw / 2, 0)); p.LineTo(new Vector2(cw / 2, ch)); p.Stroke(); }
             p.strokeColor = LightBg ? new Color(0, 0, 0, 0.45f) : new Color(1, 1, 1, 0.35f); p.lineWidth = 1;
             p.BeginPath(); RectPath(p, 0, 0, cw, ch); p.Stroke();
@@ -295,10 +296,44 @@ namespace Kit.Tool
             }
             if (_saveState != null)
             {
-                _saveState.text = _dirty ? "● 바뀜 · 곧 자동 저장" : _savedAt != null ? $"● 자동 저장됨 {_savedAt}" : "● 저장됨";
+                _saveFull = _dirty ? "● 바뀜 · 곧 자동 저장" : _savedAt != null ? $"● 자동 저장됨 {_savedAt}" : "● 저장됨";
+                _saveShort = _dirty ? "● 바뀜" : "● 저장됨";
+                FitSaveState();
                 //색은 KitStage.uss(바뀜 = 노랑, 저장됨 = 초록)
                 _saveState.EnableInClassList("wb-state--dirty", _dirty);
             }
+        }
+
+        /// <summary>
+        /// 머리 줄 남는 자리에 맞춰 저장 상태를 긴 문구 → 짧은 문구 → 점만 으로 고른다(파일 칩이 FileChipRoom 은 남게). 긴 문구는 늘 툴팁에.
+        /// 점만 남겨도 파일 칩이 최소 폭도 못 가지면 머리 줄을 두 줄로 접는다 (2026/12/02)
+        /// </summary>
+        private void FitSaveState()
+        {
+            if (_hdBar == null || _saveState == null || _fileChip == null) return;
+            _saveState.tooltip = _saveFull.TrimStart('●', ' ');
+            float total = _hdBar.resolvedStyle.width;
+            if (float.IsNaN(total) || total <= 0f) { if (_saveState.text != _saveFull) _saveState.text = _saveFull; return; }
+            float used = _hdBar.resolvedStyle.paddingLeft + _hdBar.resolvedStyle.paddingRight;
+            foreach (var c in _hdBar.Children())
+            {
+                if (c == _saveState || c == _fileChip || c.resolvedStyle.display == DisplayStyle.None || c.resolvedStyle.flexGrow > 0) continue;
+                used += c.resolvedStyle.width + c.resolvedStyle.marginLeft + c.resolvedStyle.marginRight;
+            }
+            float stateMargin = _saveState.resolvedStyle.marginLeft + _saveState.resolvedStyle.marginRight + 8f;
+            float TextW(string s) => _saveState.MeasureTextSize(s, 0, VisualElement.MeasureMode.Undefined, 0, VisualElement.MeasureMode.Undefined).x;
+            //점만으로도 칩 최소 폭이 안 나오면 두 줄로 접고 긴 문구를 그대로 보인다
+            bool wrap = total - used - FileChipMinWidth - stateMargin - TextW("●") < 0f;
+            var want = wrap ? Wrap.Wrap : Wrap.NoWrap;
+            if (_hdBar.resolvedStyle.flexWrap != want) _hdBar.style.flexWrap = want;
+            string pick;
+            if (wrap) pick = _saveFull;
+            else
+            {
+                float room = total - used - FileChipRoom - stateMargin;
+                pick = TextW(_saveFull) <= room ? _saveFull : TextW(_saveShort) <= room ? _saveShort : "●";
+            }
+            if (_saveState.text != pick) _saveState.text = pick;
         }
 
         private void RefreshTime()
@@ -324,6 +359,8 @@ namespace Kit.Tool
             if (_gridBtn2 != null) { _gridBtn2.EnableInClassList("ae-btn--on", _grid); _gridBtn2.text = _grid ? "격자 켬" : "격자 끔"; }
             if (_bgBtn != null) _bgBtn.text = "배경: " + BgNames[_bgMode];
             if (_pivotMarkBtn != null) { _pivotMarkBtn.EnableInClassList("ae-btn--on", _pivotMark); _pivotMarkBtn.text = _pivotMark ? "기준점 켬" : "기준점 끔"; }
+            _pivotMarkBtn2?.EnableInClassList("ae-btn--on", _pivotMark);
+            if (_cutGuideBtn != null) { _cutGuideBtn.EnableInClassList("ae-btn--on", _cutGuide); _cutGuideBtn.text = _cutGuide ? "화면 가이드 켬" : "화면 가이드 끔"; }
             _onionBtn.EnableInClassList("ae-btn--on", _onion);
             _onionBtn.text = _onion ? "켬" : "끔";
             _onionStyleBtn.text = OnionStyleNames[_onionStyle];
@@ -340,11 +377,15 @@ namespace Kit.Tool
             _brushLabel.text = _brush + "px";
             if (CurRow != null)
             {
-                _rowName.SetValueWithoutNotify(CurRow.Name);
+                _rowName.SetValueWithoutNotify(KitLayerExport.LayerName(CurRow.Name));
                 _rowOpacityField.SetValueWithoutNotify(Mathf.RoundToInt((float)CurRow.Opacity * 100));
                 _visBtn.text = CurRow.Visible ? "보임" : "숨김"; _visBtn.EnableInClassList("ae-btn--on", CurRow.Visible);
                 _lockBtn.EnableInClassList("ae-btn--on", CurRow.Locked);
                 _clipBtn.EnableInClassList("ae-btn--on", CurRow.Clip);
+                //레이어 프리팹 · 그릴 곳 (2026/12/02 레이어 프리팹 이식)
+                _prefabBtn.EnableInClassList("ae-btn--on", KitLayerExport.IsPrefabLayer(CurRow.Name));
+                _depthBtn.text = DepthLabel(CurRow.Name);
+                _depthBtn.EnableInClassList("ae-btn--on", KitLayerExport.DepthOf(CurRow.Name) != InGame.Fx.SpriteLayerSet.Depth.Body);
             }
             _rwField.SetValueWithoutNotify(_canvasW); _rhField.SetValueWithoutNotify(_canvasH);
             RefreshTime();

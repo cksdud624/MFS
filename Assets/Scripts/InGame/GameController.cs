@@ -88,6 +88,8 @@ namespace InGame
             _cameraDirector?.Dispose();
             if (Global.Instance != null)
             {
+                //레이어 사전이 Fx 폴더의 프리팹을 들고 있으므로 Fx 에셋을 놓기 전에 거둔다
+                SpriteLayerLoader.Release();
                 FxPlayerLoader.Release(Global.Instance.AssetManager);
                 Global.Instance.AssetManager.ReleaseAsset(AssetPathCombatTuning);
             }
@@ -154,6 +156,8 @@ namespace InGame
         {
             var battle = _inGameContext.Battle;
             await FxPlayerLoader.Create(assets, tableManager);
+            //레이어 프리팹: 오브젝트의 SpriteLayerFollower가 본체 그림으로 찾으므로 플레이어와 보스보다 먼저 읽는다 (2026/12/02 킷 레이어 프리팹 · 프로그래머 확인 전)
+            await SpriteLayerLoader.Load(assets);
             //전투 빠르기(Time.timeScale)를 쥐고 있어서 가장 먼저 만든다
             CreateChild<BattleFeel>("BattleFeel").Init(battle);
             CreateChild<BattleSfx>("BattleSfx").Init(battle);

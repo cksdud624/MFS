@@ -115,7 +115,7 @@ namespace Kit.Tool
         {
             string n = CleanCustom(_newName?.value);
             if (n.Length == 0) { Say("새 동작 이름을 적어 주세요(예: slash)."); _newName?.Focus(); return; }
-            string k = n.StartsWith("hero-") || n.StartsWith("foe-") || n.StartsWith("boss-") || n.StartsWith("ally-") ? n : _newPrefix + n;
+            string k = n.StartsWith("hero-") || n.StartsWith("foe-") || n.StartsWith("boss-") || n.StartsWith("ally-") || IsCutKey(n) ? n : _newPrefix + n;
             if (_newCustomSize) { _newW = Mathf.Clamp(_wField.value, 4, CanvasMax); _newH = Mathf.Clamp(_hField.value, 4, CanvasMax); }
             _wField.SetValueWithoutNotify(_newW); _hField.SetValueWithoutNotify(_newH);
             bool known = States.Contains(k) || BossArtExport.SweepKeys.Contains(k) || FlowTable.Rows.Any(r => r.Anim == k) || ArtLib.Files().Any(f => f.key == k);
@@ -201,6 +201,7 @@ namespace Kit.Tool
                 ("hero", "플레이어", all.Where(k => CatOf(k) == "hero").ToList()),
                 ("foe", "결투자", all.Where(k => CatOf(k) == "foe").ToList()),
                 ("boss", "보스 연출", all.Where(k => CatOf(k) == "boss").ToList()),
+                ("cut", "화면 연출", all.Where(k => CatOf(k) == "cut").ToList()),
                 ("etc", "이펙트 그림", all.Where(k => CatOf(k) == "etc").ToList()),
                 ("custom", "내 동작", custom),
                 ("ally", "동료 (MFS 없음)", all.Where(k => CatOf(k) == "ally").ToList()),
@@ -226,7 +227,7 @@ namespace Kit.Tool
                 Lbl(_fileCatCol, "● 초록 = 파일 있음\n○ 회색 = 아직 안 그림", "fd-legend");
             }
             //새 동작 줄의 분류를 지금 분류에 맞춘다(처음 열 때 · 분류를 바꿀 때)
-            var pick = NewCats.FirstOrDefault(c => c.prefix == (_fileCat == "hero" ? "hero-" : _fileCat == "foe" ? "foe-" : _fileCat == "boss" ? "boss-" : _fileCat == "ally" ? "ally-" : _fileCat == "etc" ? "" : _newPrefix));
+            var pick = NewCats.FirstOrDefault(c => c.prefix == (_fileCat == "hero" ? "hero-" : _fileCat == "foe" ? "foe-" : _fileCat == "boss" ? "boss-" : _fileCat == "cut" ? CutPrefix : _fileCat == "ally" ? "ally-" : _fileCat == "etc" ? "" : _newPrefix));
             if (pick.name != null) _newPrefix = pick.prefix;
             RefreshNewActionRow();
 
@@ -346,6 +347,7 @@ namespace Kit.Tool
         private static string CatOf(string k)
         {
             if (k.StartsWith("boss-")) return "boss";
+            if (IsCutKey(k)) return "cut";
             if (k.StartsWith("hero-")) return "hero";
             if (k.StartsWith("foe-")) return "foe";
             if (k.StartsWith("ally-")) return "ally";

@@ -44,6 +44,8 @@ MonoBehaviour:
       m_PreInfinity: 2
       m_PostInfinity: 2
       m_RotationOrder: 4
+    CutArt: cut-slash
+    CutRule: far-cross
   Back:
     ViewHeight: 0.1599999
     OffsetY: 0.033433076
@@ -76,5 +78,7 @@ MonoBehaviour:
       m_PreInfinity: 2
       m_PostInfinity: 2
       m_RotationOrder: 4
+    CutArt: 
+    CutRule: 
   Cycles: 000000000100000000000000i
   Fps: 12

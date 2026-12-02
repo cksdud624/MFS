@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using InGame.Battle.Hazard;
 using InGame.Component.Controller.Boss.Commands;
+using InGame.Fx;
 using Kit.Tool;
 using UnityEditor;
 using UnityEngine;
@@ -63,6 +64,11 @@ namespace Kit.Overlay
                 Look(front).Curve = BossCompressSweepSettings.PresetCurve(Eases[i]);
                 Save();
             };
+            //화면 연출: 작업실이 보이는 동안 게임은 그리는 중인 cut- 그림을 쓰고, 작업실 ‘이 그림’ 탭에서 압축 패턴 근경 · 원경을 화면 연출로 정한다 (2026/12/02 화면 연출 이식)
+            ScreenCutPlayer.ToolArt = name => KitRoot.Main != null && KitRoot.Main.Visible ? ScreenCutPreview.LiveArtFor(name) : null;
+            RealFx.RunGameFor = seconds => DevOverlay.Instance?.RunGameFor(seconds);
+            RealFx.GetCompressCut = front => (Look(front).CutArt, Look(front).CutRule);
+            RealFx.SetCompressCut = (front, art, rule) => { Look(front).CutArt = art; Look(front).CutRule = rule; Save(); };
         }
 
         public static void Uninstall()
@@ -75,6 +81,10 @@ namespace Kit.Overlay
             RealFx.SetSweepFps = null;
             RealFx.GetSweepEase = null;
             RealFx.SetSweepEase = null;
+            ScreenCutPlayer.ToolArt = null;
+            RealFx.RunGameFor = null;
+            RealFx.GetCompressCut = null;
+            RealFx.SetCompressCut = null;
         }
 
         /// <summary>그 그림만 한 번 지나가게 한다. 작업실이 게임을 멈춰 두었어도 지나가는 동안은 게임을 돌린다</summary>
@@ -94,7 +104,22 @@ namespace Kit.Overlay
             if (kit == null || !kit.Visible) return null;
             bool front = path == SpecCompressFrontImagePath;
             if (!front && path != SpecCompressBackImagePath) return null;
-            var textures = BossArtExport.Expanded(BossArtExport.KeyOf(front), Settings.Fps);
+            //프리팹 레이어가 있으면 본체만 쓰고 레이어는 게임과 같이 따로(이펙트 정렬 레이어 · 자체 조명) 그린다 — 작업실 미리보기 레이어 (2026/12/02 레이어 프리팹 이식)
+            string key = BossArtExport.KeyOf(front);
+            var body = KitLayerLive.BodySprites(key, new Vector2(0.5f, 0.5f), SweepSpritePpu);
+            var cuts = body != null ? BossArtExport.ExpandedCuts(key, Settings.Fps) : null;
+            if (cuts != null && cuts.Length > 0)
+            {
+                bool all = true;
+                for (int i = 0; i < cuts.Length && all; i++) all = cuts[i] >= 0 && cuts[i] < body.Length && body[cuts[i]] != null;
+                if (all)
+                {
+                    var bodies = new Sprite[cuts.Length];
+                    for (int i = 0; i < cuts.Length; i++) bodies[i] = body[cuts[i]];
+                    return bodies;
+                }
+            }
+            var textures = BossArtExport.Expanded(key, Settings.Fps);
             if (textures == null || textures.Length == 0) return null;
             if (Sprites.Count > SpriteCacheLimit) Sprites.Clear();
             var sprites = new Sprite[textures.Length];

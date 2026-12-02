@@ -446,6 +446,9 @@ namespace InGame.Context
         //제자리 묶임(CounterPositionLock)이 끝난 뒤에도 카운터 자세가 남아 있는 시간(초). 움직이면서도 받아낸다 (mori-kit).
         //ObjectStateController가 줄이고 다 되면 자세를 푼다
         public float CounterHoldRemain { get; private set; }
+        //반격(카운터 성공 뒤)이 치는 순간을 지나 후딜에 들어섰는지. 플레이어는 이때부터 대시로 반격을 끊을 수 있다 — 카운터 대시 캔슬 (2026/12/02 되살림, 기획 결정)
+        public bool IsCounterAttackRecovering { get; private set; }
+        public void SetCounterAttackRecovering(bool recovering) => IsCounterAttackRecovering = recovering;
         //남은 카운터 횟수. ObjectStateController가 매 물리 스텝 알려준다 (결투자가 플레이어 카운터가 비었는지 · 자기 카운터를 쓸 수 있는지 본다)
         public int CounterStack { get; private set; }
         //대시 충전 수 (ObjectStateController가 매 스텝 맞춘다. 화면 정보용)

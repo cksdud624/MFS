@@ -136,6 +136,8 @@ namespace Kit.Overlay
             OverlayKitActions.Install();
             //압축 패턴 결투자 그림: 작업실이 보이는 동안 킷 그림으로, 작업실 압축 패턴 줄 ↔ 메인 설정
             KitSweepLink.Install();
+            //레이어 프리팹: 작업실이 그리는 중인 그림의 프리팹 레이어를 게임이 먼저 보게 잇는다 (2026/12/02 레이어 프리팹 이식)
+            KitLayerLink.Install();
         }
         #endregion
 
@@ -154,6 +156,7 @@ namespace Kit.Overlay
             OverlayMoment.Shutdown();
             OverlayKitActions.Uninstall();
             KitSweepLink.Uninstall();
+            KitLayerLink.Uninstall();
             _realRun.Stop();
             if (RealFx.Runner == _realRun) RealFx.Runner = null;
             NotifyHidden();

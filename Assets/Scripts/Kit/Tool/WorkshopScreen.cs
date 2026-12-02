@@ -1,6 +1,7 @@
 #if UNITY_EDITOR
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -34,6 +35,16 @@ namespace Kit.Tool
         //‘이 그림’ 탭의 빠르기 변화 프리셋 (RealFx.SetSweepEase 번호 순)
         private static readonly string[] EaseNames = { "일정", "빠르게", "느리게", "부드럽게", "가운데 느리게" };
         private static readonly string[] EaseTips = { "같은 빠르기로", "점점 빠르게", "점점 느리게", "부드럽게 시작 · 끝", "가운데에서 느리게" };
+        //화면 비율 시험: 이름, 비율(폭 ÷ 높이, 0 = 실제 게임 창), 설명
+        private static readonly (string label, float aspect, string tip)[] Aspects =
+        {
+            ("실제 화면", 0f, "게임 창 비율 그대로"),
+            ("16:9", 16f / 9f, "기본 모니터"),
+            ("16:10", 16f / 10f, "맥북 · 일부 노트북 — 위아래가 조금 더 보여요"),
+            ("21:9", 21f / 9f, "울트라와이드 — 좌우가 더 보여요"),
+        };
+        //머리 줄의 ‘비율 ▾’ 단추
+        private Button _aspectDropdown;
 
         //작업실 전체 (킷 화면 위에 뜬다)
         private readonly VisualElement _el;
@@ -55,6 +66,17 @@ namespace Kit.Tool
         //‘이 그림’ 탭의 압축 패턴 줄과 그 줄을 만든 그림 이름 (그림이 바뀌면 다시 만든다)
         private VisualElement _sweepRow;
         private string _sweepBuiltFor;
+        //화면 연출 그림(cut-)을 열었을 때 ‘이 그림’ 탭의 규칙 · 미리보기 줄 (2026/12/02 화면 연출 이식)
+        private VisualElement _cutRow;
+        //줄을 만든 그림 이름
+        private string _cutBuiltFor;
+        //고른 규칙 (미리보기용, 그림에 붙지 않는다)
+        private InGame.Fx.ScreenCutRule _cutRule;
+        //미리보기 진행 상황 글
+        private Label _cutStatus;
+        //미리보기를 못 할 때의 이유
+        private string _cutWhy;
+        private const string PrefCutRule = "mori.cut.rule";
         //‘이 그림’ 탭: 지금 연 그림 종류 안내, 캐릭터 동작 도움말, 그림 크기 도움말, 그림 크기 줄
         private Label _kindLabel, _charHint, _sizeNote;
         private VisualElement _ppuRow;
@@ -99,9 +121,11 @@ namespace Kit.Tool
             var left = new VisualElement(); left.AddToClassList("ws-left"); body.Add(left);
             _editor = new SpriteEditor(left, true);
             _editor.OnFocus = () => SetPlay(false);
+            //게임이 쓰는 화면 연출도 편집기에 열린 그림이면 그리는 중인 그림으로 (2026/12/02 화면 연출 이식)
+            ScreenCutPreview.HoldsOf = k => _editor.Open && _editor.Key == k ? _editor.FrameHolds : null;
 
             //───────── 오른쪽 칸 (2026/11/30 시안 ‘작업실 재구성’) ─────────
-            //머리 줄: 미리보기, 게임 UI ▾, 결투자 ▾, 전체화면 F4, 게임으로 F10
+            //머리 줄: 미리보기, 비율 ▾, 게임 UI ▾, 결투자 ▾, 전체화면 F4, 게임으로 F10
             //미리보기(16:9 액자, 안내 글은 왼쪽 위에 얹음) → 바로 아래 붙은 탭 ‘이 그림’, ‘연출’ → 탭 몸통(한 장의 면)
             var right = new VisualElement(); right.AddToClassList("ws-right"); right.AddToClassList("ws-right--panel"); body.Add(right);
             BuildHeader(right);
@@ -169,6 +193,8 @@ namespace Kit.Tool
             _kindLabel = new Label(); _kindLabel.AddToClassList("ws-kind"); tb.Add(_kindLabel);
             //압축 패턴 결투자 그림(boss-compress-front / back)을 열고 있으면 그 그림이 실제로 지나가는 모습과 속도
             _sweepRow = new VisualElement(); _sweepRow.AddToClassList("ws-sweep"); _sweepRow.style.display = DisplayStyle.None; tb.Add(_sweepRow);
+            //화면 연출 그림(cut-)을 열고 있으면 연출 규칙 · 미리보기 · 압축 패턴에 쓰기
+            _cutRow = new VisualElement(); _cutRow.AddToClassList("ws-sweep"); _cutRow.style.display = DisplayStyle.None; tb.Add(_cutRow);
             _ppuRow = BuildPpuRow(tb);
             _sizeNote = new Label("1U = px(PPU) 는 메인 클립 내보내기 크기에 쓰여요. 실제 게임의 그림 크기 · 위치는 메인 클립이 정해요.");
             _sizeNote.AddToClassList("ae-note"); _sizeNote.style.whiteSpace = WhiteSpace.Normal; tb.Add(_sizeNote);
@@ -263,13 +289,26 @@ namespace Kit.Tool
         #endregion
 
         #region Private - Layout
-        //머리 줄: 미리보기 제목, 게임 UI ▾, 결투자 ▾, 전체화면 F4, 게임으로 F10
+        //머리 줄: 미리보기 제목, 비율 ▾, 게임 UI ▾, 결투자 ▾, 전체화면 F4, 게임으로 F10
         private void BuildHeader(VisualElement right)
         {
             var header = new VisualElement(); header.AddToClassList("ws-hd"); header.AddToClassList("wb-bar"); right.Add(header);
             var title = new Label("미리보기"); title.AddToClassList("ae-sec"); title.AddToClassList("ws-hd-t"); header.Add(title);
             var gap = new VisualElement(); gap.style.flexGrow = 1; header.Add(gap);
 
+            //비율: 미리보기 칸과 F4만 다른 모니터 비율로 (게임 창은 그대로)
+            _aspectDropdown = new Button { text = "비율 ▾", tooltip = "화면 비율 시험 — 미리보기 칸 · F4 를 다른 모니터 비율로(게임 창은 그대로). 표시 그림(박 점 · 궁극기 게이지 등)은 실제 창 기준으로 그려져 실제 화면이 아니면 늘어나 보여요" };
+            _aspectDropdown.AddToClassList("ae-btn"); header.Add(_aspectDropdown);
+            _aspectDropdown.clicked += () =>
+            {
+                var items = new List<(string, Func<bool>, Action, string)>();
+                foreach (var (label, aspect, tip) in Aspects)
+                {
+                    float a = aspect;
+                    items.Add((label, () => Mathf.Approximately(RealGameView.TestAspect, a), () => SetAspect(a), tip));
+                }
+                OpenPopup(_aspectDropdown, items);
+            };
             var uiDropdown = new Button { text = "게임 UI ▾", tooltip = "실제 전투 화면 위에 게임 화면 정보 · 표시 그림 겹치기 — 켜기 · 끄기" };
             var foeDropdown = new Button { text = "결투자 ▾", tooltip = "결투자 멈춤 · 자리 바꾸기" };
             foreach (var b in new[] { uiDropdown, foeDropdown }) { b.AddToClassList("ae-btn"); header.Add(b); }
@@ -349,6 +388,155 @@ namespace Kit.Tool
             SweepButton(r3, "+", () => { RealFx.SetSweepFps?.Invoke((RealFx.GetSweepFps?.Invoke() ?? SweepFpsFallback) + 1f); BuildSweepRow(); }, "초당 한 장 많게 — 컷 1칸이 짧아져요");
         }
 
+        #region Private - Screen Cut
+        //고른 규칙. 없으면 지난번에 고른 것, 그것도 없으면 첫 번째
+        private InGame.Fx.ScreenCutRule PickedRule(List<InGame.Fx.ScreenCutRule> all)
+        {
+            if (_cutRule != null && all.Contains(_cutRule)) return _cutRule;
+            string want = PlayerPrefs.GetString(PrefCutRule, "");
+            _cutRule = all.FirstOrDefault(r => r.name == want) ?? all.FirstOrDefault();
+            return _cutRule;
+        }
+
+        private void EditRule(Action<InGame.Fx.ScreenCutRule> change)
+        {
+            if (_cutRule == null) return;
+            change(_cutRule);
+            ScreenCutRules.Save(_cutRule);
+            BuildCutRow();
+        }
+
+        /// <summary>
+        /// 연출 규칙: 그림과 따로 쓰는 재생 방식. 여기서 고른 규칙은 미리보기용이고(그림에 붙지 않는다), 고치면 규칙 파일에 바로 저장된다 —
+        /// 같은 규칙을 쓰는 모든 연출이 함께 바뀐다
+        /// </summary>
+        private void BuildCutRow()
+        {
+            _cutRow.Clear();
+            _cutBuiltFor = _editor.Key;
+            var all = ScreenCutRules.All();
+            var r = PickedRule(all);
+            SweepLabel(_cutRow, "연출 규칙 — 그림과 따로 쓰는 재생 방식이에요. 같은 규칙에 여러 그림을 끼워 써요(다른 보스전에서도). 고치면 이 규칙을 쓰는 연출이 모두 바뀌어요.", "ws-hint");
+
+            var r0 = SweepLine(_cutRow);
+            SweepLabel(r0, "규칙");
+            foreach (var x in all)
+            {
+                var picked = x;
+                SweepButton(r0, string.IsNullOrEmpty(x.Title) ? x.name : x.Title, () => { _cutRule = picked; PlayerPrefs.SetString(PrefCutRule, picked.name); BuildCutRow(); }, $"규칙 파일: {x.name}", x == r);
+            }
+            SweepButton(r0, "+ 새 규칙", () => { _cutRule = ScreenCutRules.Duplicate(r); PlayerPrefs.SetString(PrefCutRule, _cutRule.name); BuildCutRow(); }, "지금 규칙을 본떠 새 규칙 만들기");
+            if (r == null) return;
+            SweepButton(r0, "파일 보기", () => { UnityEditor.EditorGUIUtility.PingObject(r); UnityEditor.Selection.activeObject = r; }, "프로젝트 창에서 규칙 파일 보기(인스펙터에서도 고칠 수 있어요)");
+
+            var rn = SweepLine(_cutRow);
+            SweepLabel(rn, "이름");
+            var tf = new TextField { value = r.Title };
+            tf.AddToClassList("ae-text");
+            tf.style.width = 180; tf.style.flexShrink = 1;
+            tf.RegisterCallback<FocusOutEvent>(_ => { var v = (tf.value ?? "").Trim(); if (v.Length > 0 && v != r.Title) EditRule(x => x.Title = v); });
+            tf.RegisterCallback<KeyDownEvent>(e => { if (e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter) { tf.Blur(); e.StopPropagation(); } });
+            rn.Add(tf);
+
+            var r1 = SweepLine(_cutRow);
+            SweepLabel(r1, "못 봤을 때");
+            SweepButton(r1, "생략", () => EditRule(x => x.WhenMissed = InGame.Fx.ScreenCutRule.Missed.Skip), "끝내 카메라에 안 들어오면 재생하지 않아요", r.WhenMissed == InGame.Fx.ScreenCutRule.Missed.Skip);
+            SweepButton(r1, "끝에서 재생", () => EditRule(x => x.WhenMissed = InGame.Fx.ScreenCutRule.Missed.PlayAtEnd), "물체가 다 지나간 뒤 화면에 강제로 재생해요", r.WhenMissed == InGame.Fx.ScreenCutRule.Missed.PlayAtEnd);
+
+            var r2 = SweepLine(_cutRow);
+            SweepLabel(r2, "방향 뒤집기");
+            SweepButton(r2, "켬", () => EditRule(x => x.FlipByDirection = true), "오른쪽에서 들어오면 좌우를 뒤집어요 — 그림은 왼쪽에서 들어오는 쪽으로 한 벌만", r.FlipByDirection);
+            SweepButton(r2, "끔", () => EditRule(x => x.FlipByDirection = false), "방향과 상관없이 그린 그대로", !r.FlipByDirection);
+
+            var r3 = SweepLine(_cutRow);
+            SweepLabel(r3, "흐르기");
+            SweepButton(r3, "−", () => EditRule(x => x.Drift = Mathf.Clamp(Mathf.Round((x.Drift - 0.01f) * 100f) / 100f, 0f, 0.1f)), "덜 흐르게(0 = 화면에 고정)");
+            SweepLabel(r3, $"{r.Drift * 100f:0}%", "ws-sw-v");
+            SweepButton(r3, "+", () => EditRule(x => x.Drift = Mathf.Clamp(Mathf.Round((x.Drift + 0.01f) * 100f) / 100f, 0f, 0.1f)), "더 흐르게 — 화면 폭의 %, 110F 여유 안에서 10% 까지");
+
+            var r4 = SweepLine(_cutRow);
+            SweepLabel(r4, "그릴 곳");
+            string[] depthNames = { "뒤", "뒤_1", "뒤_2", "앞", "앞_1", "앞_2" };
+            for (int i = 0; i < depthNames.Length; i++)
+            {
+                var depth = (InGame.Fx.ScreenCutRule.Depth)i;
+                SweepButton(r4, depthNames[i], () => EditRule(x => x.DrawOn = depth), $"{Common.GameDefine.SortingLayerEffects[i]} 정렬 레이어 — {(i < 3 ? "캐릭터 뒤(Foreground 뒤)" : "맨 앞")}, 씬 조명 대신 자체 조명", r.DrawOn == depth);
+            }
+
+            var r5 = SweepLine(_cutRow);
+            SweepLabel(r5, "초당 프레임");
+            SweepButton(r5, "−", () => EditRule(x => x.Fps = Mathf.Clamp(x.Fps - 1f, 1f, 60f)), "초당 한 장 적게");
+            SweepLabel(r5, $"{r.Fps:0}장", "ws-sw-v");
+            SweepButton(r5, "+", () => EditRule(x => x.Fps = Mathf.Clamp(x.Fps + 1f, 1f, 60f)), "초당 한 장 많게");
+
+            var r6 = SweepLine(_cutRow);
+            SweepLabel(r6, "들어옴 여유");
+            SweepButton(r6, "−", () => EditRule(x => x.TriggerMargin = Mathf.Max(0f, x.TriggerMargin - 0.5f)), "화면 끝에 더 가까이 와야 재생");
+            SweepLabel(r6, $"{r.TriggerMargin:0.#}칸", "ws-sw-v");
+            SweepButton(r6, "+", () => EditRule(x => x.TriggerMargin = x.TriggerMargin + 0.5f), "화면 밖 이만큼 전부터 재생(미리 시작)");
+
+            //미리보기: 이 그림 + 이 규칙을 실제 게임 화면(미리보기 칸 · F4)에
+            SweepLabel(_cutRow, "미리보기 — 지금 그리는 그림(저장 안 한 것도)을 이 규칙으로 실제 게임 화면에 재생해요. 재생하는 동안만 게임이 움직여요. 화면 비율은 미리보기 머리 줄 ‘비율 ▾’ 로 바꿔 봐요.", "ws-hint");
+            var p0 = SweepLine(_cutRow); p0.AddToClassList("ws-sw-dir");
+            SweepButton(p0, "→ 지나가며 재생", () => PlayCut(1f, false), "보이지 않는 물체가 왼쪽 밖에서 오른쪽 밖으로 지나가다 화면에 들어오면 재생해요(그린 그대로)").AddToClassList("ae-btn--main");
+            SweepButton(p0, "← 지나가며 재생", () => PlayCut(-1f, false), "오른쪽 밖에서 왼쪽 밖으로 — ‘방향 뒤집기’ 가 켜져 있으면 좌우가 뒤집혀요");
+            var p1 = SweepLine(_cutRow);
+            SweepLabel(p1, "시험");
+            SweepButton(p1, "화면 밖으로 지나가기", () => PlayCut(1f, true), "카메라가 못 보는 길(화면 위)로 지나가요 — ‘못 봤을 때’(생략 · 끝에서 재생)가 어떻게 되는지 확인");
+            SweepButton(p1, "멈추기", () => { ScreenCutPreview.Stop(); _cutWhy = null; }, "재생 중인 미리보기를 지워요");
+            var p2 = SweepLine(_cutRow);
+            SweepLabel(p2, "지나는 시간");
+            SweepButton(p2, "−", () => { ScreenCutPreview.Travel -= 0.2f; BuildCutRow(); }, "물체가 더 빨리 지나가요(미리보기용 — 실제 게임에서는 보스 패턴이 정해요)");
+            SweepLabel(p2, $"{ScreenCutPreview.Travel:0.0}초", "ws-sw-v");
+            SweepButton(p2, "+", () => { ScreenCutPreview.Travel += 0.2f; BuildCutRow(); }, "물체가 더 천천히 지나가요(미리보기용)");
+
+            //압축 패턴(P2-02)의 근경 · 원경을 이 그림 + 이 규칙으로
+            if (RealFx.GetCompressCut != null && RealFx.SetCompressCut != null)
+            {
+                string k = _editor.Key;
+                var fc = RealFx.GetCompressCut(true);
+                var bc = RealFx.GetCompressCut(false);
+                bool fOn = fc.art == k, bOn = bc.art == k;
+                var p4 = SweepLine(_cutRow);
+                SweepLabel(p4, "압축 패턴");
+                SweepButton(p4, "근경으로 쓰기", () => { RealFx.SetCompressCut(true, fOn ? null : k, fOn ? null : r.name); BuildCutRow(); },
+                    fOn ? "다시 누르면 해제 — 근경은 고화질 그림으로 돌아가요" : "압축 패턴의 근경(앞으로 크게 지나가는 그림)을 이 그림 + 지금 규칙으로 재생해요", fOn);
+                SweepButton(p4, "원경으로 쓰기", () => { RealFx.SetCompressCut(false, bOn ? null : k, bOn ? null : r.name); BuildCutRow(); },
+                    bOn ? "다시 누르면 해제 — 원경은 고화질 그림으로 돌아가요" : "압축 패턴의 원경(뒤로 작게 지나가는 그림)을 이 그림 + 지금 규칙으로 재생해요", bOn);
+                SweepLabel(_cutRow, $"지금 — 근경: {CutDesc(fc, all)} · 원경: {CutDesc(bc, all)}. 지나가는 시간 · 빠르기 커브 · 위치는 압축 패턴 설정을 그대로 써요. 빌드에는 ‘게임에 넣기’ 한 그림이 들어가요.", "ws-hint");
+            }
+            _cutStatus = SweepLabel(_cutRow, "", "ws-hint");
+            _cutStatus.style.color = new Color(0.99f, 0.84f, 0.21f);
+        }
+
+        private static string CutDesc((string art, string rule) c, List<InGame.Fx.ScreenCutRule> rules)
+        {
+            if (string.IsNullOrEmpty(c.art)) return "고화질 그림";
+            var rule = rules.FirstOrDefault(x => x.name == c.rule);
+            string ruleName = rule == null ? $"{c.rule}(규칙 파일 없음)" : string.IsNullOrEmpty(rule.Title) ? rule.name : rule.Title;
+            bool exported = UnityEditor.AssetDatabase.LoadAssetAtPath<InGame.Fx.ScreenCutArt>(Common.GameDefine.AssetPathFxScreenCuts + KitLayerExport.SafeName(c.art) + Common.GameDefine.AssetExtensionAsset) != null;
+            return $"{c.art} + {ruleName}{(exported ? "" : "(게임에 아직 안 넣음)")}";
+        }
+
+        private void PlayCut(float dir, bool offscreen)
+        {
+            var r = PickedRule(ScreenCutRules.All());
+            _cutWhy = ScreenCutPreview.Play(r, _editor.Key, _editor.FrameHolds, dir, offscreen);
+        }
+
+        //화면 연출 그림을 열었을 때만 줄을 보이고, 미리보기 진행 상황을 고친다
+        private void TickCutRow(string k)
+        {
+            bool cutKey = _editor.Open && k != null && k.StartsWith("cut-");
+            _cutRow.style.display = cutKey ? DisplayStyle.Flex : DisplayStyle.None;
+            if (!cutKey) return;
+            if (k != _cutBuiltFor) BuildCutRow();
+            if (_cutStatus == null) return;
+            string s = _cutWhy ?? ScreenCutPreview.Status ?? "";
+            if (_cutStatus.text != s) _cutStatus.text = s;
+        }
+        #endregion
+
         private static Button SweepButton(VisualElement p, string text, Action a, string tip, bool on = false)
         {
             var b = new Button(a) { text = text, tooltip = tip };
@@ -417,6 +605,7 @@ namespace Kit.Tool
             if (k.StartsWith("foe-")) return "결투자 동작";
             if (k.StartsWith("boss-")) return "보스 연출";
             if (k.StartsWith("ally-")) return "동료 동작";
+            if (k.StartsWith("cut-")) return "화면 연출";
             return "이펙트 그림";
         }
 
@@ -428,6 +617,7 @@ namespace Kit.Tool
             bool show = _editor.Open && sweepKey && RealFx.SweepPreview != null;
             _sweepRow.style.display = show ? DisplayStyle.Flex : DisplayStyle.None;
             if (show && k != _sweepBuiltFor) BuildSweepRow();
+            TickCutRow(k);
             if (k == _kindFor) return;
             _kindFor = k;
             _kindLabel.text = "그림 종류에 맞는 것만 나와요 — 지금: " + KindName(k);
@@ -510,11 +700,24 @@ namespace Kit.Tool
             }
             float w = _previewHost.resolvedStyle.width;
             if (float.IsNaN(w) || w < 10f) return;
-            float aspect = Screen.width > 0 ? (float)Screen.height / Screen.width : FallbackAspect;
+            //화면 비율 시험 중이면 그 비율
+            float aspect = RealGameView.ShownAspect > 0.01f ? 1f / RealGameView.ShownAspect : FallbackAspect;
             float h = Mathf.Round(w * aspect);
             var cur = _previewHost.style.height;
             if (cur.keyword == StyleKeyword.Undefined && Mathf.Abs(cur.value.value - h) < 1f) return;
             _previewHost.style.height = h;
+        }
+
+        /// <summary>화면 비율 시험: 미리보기 칸과 F4를 그 비율로(0 = 실제 게임 창). 단추 글자에 고른 비율을 짧게 보인다</summary>
+        private void SetAspect(float aspect)
+        {
+            RealGameView.TestAspect = aspect;
+            ApplyPreviewAspect();
+            if (_aspectDropdown == null) return;
+            string name = null;
+            foreach (var (label, a, _) in Aspects) if (Mathf.Approximately(a, aspect)) name = label;
+            _aspectDropdown.text = aspect > 0f && name != null ? $"비율 {name} ▾" : "비율 ▾";
+            _aspectDropdown.EnableInClassList("ae-btn--on", aspect > 0f);
         }
 
         /// <summary>미리보기를 작업실 화면 가득(편집기와 탭을 가림). 끄면 원래 자리로 돌린다</summary>

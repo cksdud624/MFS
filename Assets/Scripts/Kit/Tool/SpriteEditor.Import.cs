@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using Kit.Core.Art;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -42,13 +43,27 @@ namespace Kit.Tool
             _cellW.SetValueWithoutNotify(_cellW.value > 0 ? _cellW.value : _canvasW);
             if (!Directory.Exists(ImportDir)) { Lbl(_importList, "import 폴더가 아직 없어요 — ‘폴더 열기’ 를 누르면 만들어져요.", "ae-note"); return; }
             var files = Directory.GetFiles(ImportDir).Where(f => { var e = Path.GetExtension(f).ToLowerInvariant(); return e == ".png" || e == ".jpg" || e == ".jpeg" || e == ".psd" || e == ".psb"; }).OrderBy(f => f).ToList();
-            if (files.Count == 0) { Lbl(_importList, "비어 있어요 — PNG · JPG · PSD 를 넣고 ‘새로 고침’.", "ae-note"); return; }
+            var folders = Directory.GetDirectories(ImportDir).Select(d => (path: d, count: PngFiles(d).Count)).Where(d => d.count > 0).OrderBy(d => d.path).ToList();
+            if (files.Count == 0 && folders.Count == 0) { Lbl(_importList, "비어 있어요 — PNG · JPG · PSD 나 PNG 가 든 폴더를 넣고 ‘새로 고침’.", "ae-note"); return; }
             var hidden = LoadHidden();
-            int nHidden = files.Count(f => hidden.Contains(Path.GetFileName(f)));
+            int nHidden = files.Count(f => hidden.Contains(Path.GetFileName(f))) + folders.Count(d => hidden.Contains(Path.GetFileName(d.path)));
             _hiddenBtn.text = _showHidden ? "뺀 것 숨기기" : $"뺀 것 보기 ({nHidden})";
             _hiddenBtn.EnableInClassList("ae-btn--on", _showHidden);
             _hiddenBtn.SetEnabled(nHidden > 0 || _showHidden);
-            if (!_showHidden && nHidden == files.Count) { Lbl(_importList, $"모두 목록에서 뺐어요 — ‘뺀 것 보기 ({nHidden})’ 로 다시 넣을 수 있어요.", "ae-note"); return; }
+            if (!_showHidden && nHidden == files.Count + folders.Count) { Lbl(_importList, $"모두 목록에서 뺐어요 — ‘뺀 것 보기 ({nHidden})’ 로 다시 넣을 수 있어요.", "ae-note"); return; }
+            foreach (var (dir, count) in folders)
+            {
+                string dd = dir, dname = Path.GetFileName(dir);
+                bool isHidden = hidden.Contains(dname);
+                if (isHidden && !_showHidden) continue;
+                var box = El(_importList, "ae-imp");
+                box.EnableInClassList("ae-imp--hidden", isHidden);
+                var head = El(box, "ae-imp-h");
+                Lbl(head, $"{dname}/ · PNG {count}장", "ae-imp-n");
+                if (isHidden) { Btn(head, "다시 넣기", () => { hidden.Remove(dname); SaveHidden(hidden); BuildImports(); }, "목록에 다시 보이기"); continue; }
+                Btn(head, "가져오기", () => ImportPngFolder(dd), $"폴더 안 그림 {count}장을 이름 순서(2 가 10 보다 앞)로 지금 동작 뒤에 새 프레임으로 — 파일 이름 규칙은 안 봐요", "ae-btn--main");
+                Btn(head, "✕", () => { hidden.Add(dname); SaveHidden(hidden); BuildImports(); Say($"‘{dname}’ 폴더를 목록에서 뺐어요(파일은 그대로) — ‘뺀 것 보기’ 로 되돌리기"); }, "목록에서 빼기(파일은 지우지 않음)", "ae-imp-x");
+            }
             foreach (var f in files)
             {
                 string ff = f, fname = Path.GetFileName(f);
@@ -64,6 +79,20 @@ namespace Kit.Tool
                 Btn(head, "✕", () => { hidden.Add(fname); SaveHidden(hidden); BuildImports(); Say($"‘{fname}’ 을 목록에서 뺐어요(파일은 그대로) — ‘뺀 것 보기’ 로 되돌리기"); }, "목록에서 빼기(파일은 지우지 않음)", "ae-imp-x");
             }
         }
+
+        /// <summary>폴더 안의 PNG · JPG — 이름 속 숫자는 자릿수를 맞춰 비교(2 가 10 보다 앞).</summary>
+        private static List<string> PngFiles(string dir)
+        {
+            try
+            {
+                return Directory.GetFiles(dir)
+                    .Where(f => { var e = Path.GetExtension(f).ToLowerInvariant(); return e == ".png" || e == ".jpg" || e == ".jpeg"; })
+                    .OrderBy(f => NaturalKey(Path.GetFileNameWithoutExtension(f)), StringComparer.Ordinal).ToList();
+            }
+            catch { return new List<string>(); }
+        }
+
+        private static string NaturalKey(string s) => Regex.Replace(s.ToLowerInvariant(), @"\d+", m => m.Value.PadLeft(10, '0'));
 
         private static HashSet<string> LoadHidden()
         {
@@ -348,6 +377,27 @@ namespace Kit.Tool
                 bool grew = GrowFor(sw, sh);
                 AddAsLayers(new List<(string, byte[])> { (nm, Place(src, sw, sh)) });
                 Say($"{Path.GetFileName(path)} → 새 레이어 ‘{nm}’{(grew ? $" · 안 잘리게 캔버스를 {_canvasW}×{_canvasH} 로 키움" : "")}");
+            }
+            catch (Exception e) { Say("가져오기 실패: " + e.Message); }
+        }
+
+        /// <summary>PNG 폴더 → 지금 동작 뒤에 새 프레임들(한 장 = 한 프레임, 아래 가운데 기준). 가장 큰 그림에 맞춰 캔버스를 키움(잠금 끔일 때).</summary>
+        private void ImportPngFolder(string dir)
+        {
+            try
+            {
+                if (!CanEdit()) return;
+                var files = PngFiles(dir);
+                string nm = Path.GetFileName(dir);
+                if (files.Count == 0) { Say($"‘{nm}’ 폴더에 PNG · JPG 가 없어요."); return; }
+                var imgs = new List<(byte[] px, int w, int h)>();
+                foreach (var f in files) { var px = LoadImage(f, out int w, out int h); imgs.Add((px, w, h)); }
+                int maxW = imgs.Max(i => i.w), maxH = imgs.Max(i => i.h);
+                bool grew = GrowFor(maxW, maxH);
+                bool cut = FitScale(maxW, maxH) >= 1 && (maxW > _canvasW || maxH > _canvasH);
+                int first = _frames.Count + 1;
+                AddAsFrames(UniqueRowName(nm), imgs.Select(i => Place(i.px, i.w, i.h)).ToList());
+                Say($"‘{nm}’ PNG {files.Count}장 → 프레임 {first}~{_frames.Count}(레이어 ‘{CurRow?.Name}’){(grew ? $" · 안 잘리게 캔버스를 {_canvasW}×{_canvasH} 로 키움(크기 바꾸기는 되돌리기 안 됨)" : "")}{(cut ? " · 캔버스 밖으로 나간 부분은 잘림(잠금을 끄면 캔버스를 키움)" : "")}");
             }
             catch (Exception e) { Say("가져오기 실패: " + e.Message); }
         }

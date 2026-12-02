@@ -296,6 +296,7 @@ namespace InGame.Battle.View
             _bannerTitle.text = title;
             _bannerSub.text = sub;
             _banner.EnableInClassList("sg-banner--warn", warn);
+            LookBannerWarn(warn);
             _banner.style.display = DisplayStyle.Flex;
             _bannerAge = 0f;
             _bannerDuration = duration;
@@ -430,6 +431,8 @@ namespace InGame.Battle.View
         {
             var quest = _battle.OverdriveQuest;
             if (quest == null) return;
+            //임시(2026/12/02): 큰 스킬이 꺼진 페이즈(OverdriveFromPhase 전)에는 게이지가 쓰이지 않으므로 빈 틀도 그리지 않는다
+            if (_boss == null || _boss.Phase < OverdriveFromPhase) return;
             var size = _root.layout.size;
             if (size.x <= 0f) return;
 
@@ -866,6 +869,7 @@ namespace InGame.Battle.View
         {
             var label = new Label(text);
             label.AddToClassList("sg-pop");
+            Look(label, "sg-pop");
             label.style.color = color;
             label.pickingMode = PickingMode.Ignore;
             _pops.Add(label);
@@ -899,10 +903,13 @@ namespace InGame.Battle.View
         {
             _banner = new VisualElement();
             _banner.AddToClassList("sg-banner");
+            Look(_banner, "sg-banner");
             _bannerTitle = new Label();
             _bannerTitle.AddToClassList("sg-banner-t");
+            Look(_bannerTitle, "sg-banner-t");
             _bannerSub = new Label();
             _bannerSub.AddToClassList("sg-banner-s");
+            Look(_bannerSub, "sg-banner-s");
             _banner.Add(_bannerTitle);
             _banner.Add(_bannerSub);
             _banner.style.display = DisplayStyle.None;
@@ -1004,7 +1011,8 @@ namespace InGame.Battle.View
             _hpFill.style.backgroundColor = _player.Hp * 2 > maxHp ? new Color(0.2f, 0.85f, 0.55f) : _player.Hp * 4 > maxHp ? new Color(1f, 0.75f, 0.2f) : new Color(1f, 0.3f, 0.35f);
 
             var foeTop = _foeName.parent;
-            foeTop.style.display = fighting ? DisplayStyle.Flex : DisplayStyle.None;
+            //임시(2026/12/02): 위 가운데 보스 체력바(BossView)와 이름 · 체력 · 페이즈가 겹쳐서 숨긴다
+            foeTop.style.display = DisplayStyle.None;
             if (fighting)
             {
                 _foeFill.style.width = Length.Percent(_boss.Hp * 100f / Mathf.Max(1, _boss.MaxHp));
@@ -1036,6 +1044,7 @@ namespace InGame.Battle.View
             _ultFill.style.width = Length.Percent(Mathf.Clamp01(gauge / Mathf.Max(1f, UltMax)) * 100f);
             _ultTime.text = ultCasting ? "폭격 중" : ultReady ? "C 준비" : $"{gauge / Mathf.Max(1f, UltMax) * 100f:0}%";
             _ultRow.EnableInClassList("sg-cd-row--ready", ultReady || ultCasting);
+            _ultRow.style.opacity = ultReady || ultCasting ? 1f : CooldownDimOpacity;
             //궁극기는 쓸 수 있는 동안 게이지가 계속 은은하게 빛난다 (쓸 수 있다는 걸 놓치지 않게)
             float ultGlow = ultReady && !ultCasting ? 0.25f + 0.25f * Mathf.Sin(Time.unscaledTime * 6f) : 0f;
             ApplyFlash(_ultRow, _ultFill, Mathf.Max(_ultFlash, ultGlow), _ultFlash);
@@ -1051,6 +1060,7 @@ namespace InGame.Battle.View
             //다 차지 않았으면 다음 1회까지 남은 초
             time.text = stack >= cap ? "준비" : $"{(1f - Mathf.Clamp01(charge01)) * interval:0.0}초";
             row.EnableInClassList("sg-cd-row--ready", stack > 0);
+            row.style.opacity = stack > 0 ? 1f : CooldownDimOpacity;
             ApplyFlash(row, fill, flash, flash);
         }
 
@@ -1078,6 +1088,113 @@ namespace InGame.Battle.View
         }
         #endregion
 
+        #region Private - HUD Look
+        //임시(2026/12/02): 예전엔 HUD 모양(sg-*)을 킷 스타일 파일(MoriStage.uss)에서 빌려 썼다. 게임이 킷에 기대지 않게 같은 모양을 코드로 정한다.
+        //클래스 이름은 그대로 두었으니, 나중에 게임 쪽 스타일 파일이나 새 HUD로 바꿀 때 이 부분만 걷어내면 된다
+        private const float CooldownDimOpacity = 0.6f;
+        private static readonly Color HudGold = new Color32(252, 213, 53, 255);
+        private static readonly Color HudPanel = new(10f / 255f, 12f / 255f, 18f / 255f, 0.78f);
+        private static readonly Color HudPanelDeep = new(10f / 255f, 12f / 255f, 18f / 255f, 0.84f);
+        private static readonly Color HudTrack = new(1f, 1f, 1f, 0.10f);
+        private static readonly Color HudSoft = new Color32(213, 217, 224, 255);
+
+        private static void Look(VisualElement e, string className)
+        {
+            var s = e.style;
+            switch (className)
+            {
+                case "sg-card": s.backgroundColor = HudPanel; Border(e, 1f, new Color(1f, 1f, 1f, 0.12f)); Radius(e, 12f); Pad(e, 10f, 14f); break;
+                case "sg-hp": s.position = Position.Absolute; s.left = 18; s.top = 18; s.width = 300; break;
+                case "sg-row": s.flexDirection = FlexDirection.Row; s.justifyContent = Justify.SpaceBetween; s.alignItems = Align.Center; break;
+                case "sg-k": TextLook(e, 13, true, HudGold); s.letterSpacing = 3; break;
+                case "sg-v": TextLook(e, 16, true, Color.white); break;
+                case "sg-bar": Track(e, 12f, 6f); s.marginTop = 6; break;
+                case "sg-bar-i": FillBar(e, new Color32(51, 217, 140, 255), 6f, 100f); break;
+                case "sg-top": s.position = Position.Absolute; s.top = 16; s.left = Length.Percent(30); s.right = Length.Percent(30); s.alignItems = Align.Center; break;
+                case "sg-wave": TextLook(e, 14, true, HudGold); s.marginTop = 6; s.letterSpacing = 2; break;
+                case "sg-foe-k": TextLook(e, 13, true, new Color32(255, 138, 147, 255)); s.marginTop = 8; break;
+                case "sg-foebar": Track(e, 10f, 5f); s.width = Length.Percent(100); s.marginTop = 4; break;
+                case "sg-foebar-i": FillBar(e, new Color32(255, 90, 104, 255), 5f, 100f); break;
+                case "sg-combo": s.position = Position.Absolute; s.right = 28; s.top = Length.Percent(22); s.alignItems = Align.Center; break;
+                case "sg-combo-n": TextLook(e, 64, true, Color.white); Shadow(e, 4f, 14f); break;
+                case "sg-combo-k": TextLook(e, 13, true, HudGold); s.letterSpacing = 6; break;
+                case "sg-cd":
+                    s.position = Position.Absolute; s.right = 18; s.bottom = 64; s.width = 250;
+                    s.backgroundColor = HudPanelDeep; Border(e, 1f, new Color(1f, 1f, 1f, 0.14f)); Radius(e, 12f); Pad(e, 8f, 12f);
+                    break;
+                case "sg-cd-row": s.marginTop = 3; s.marginBottom = 3; s.opacity = CooldownDimOpacity; break;
+                case "sg-cd-top": s.flexDirection = FlexDirection.Row; s.alignItems = Align.Center; break;
+                case "sg-cd-k": TextLook(e, 14, true, new Color32(242, 244, 248, 255)); break;
+                case "sg-cd-p": TextLook(e, 14, false, HudGold); s.marginLeft = 8; break;
+                case "sg-cd-t": TextLook(e, 12, true, HudSoft); s.marginLeft = StyleKeyword.Auto; break;
+                case "sg-cd-bar": Track(e, 6f, 3f); s.backgroundColor = new Color(1f, 1f, 1f, 0.12f); s.marginTop = 4; break;
+                case "sg-cd-i": FillBar(e, HudGold, 3f, 0f); break;
+                case "sg-banner":
+                    s.position = Position.Absolute; s.left = 0; s.right = 0; s.top = Length.Percent(30); s.alignItems = Align.Center;
+                    s.paddingTop = 18; s.paddingBottom = 18; s.borderTopWidth = 2; s.borderBottomWidth = 2; s.opacity = 0f;
+                    break;
+                case "sg-banner-t": TextLook(e, 54, true, Color.white); Shadow(e, 3f, 12f); break;
+                case "sg-banner-s": TextLook(e, 18, true, HudSoft); s.marginTop = 4; break;
+                case "sg-pop": s.position = Position.Absolute; s.width = 160; s.unityTextAlign = TextAnchor.MiddleCenter; TextLook(e, 24, true, Color.white); Shadow(e, 2f, 8f); break;
+            }
+        }
+
+        //큰 알림: 보통은 금빛 줄, 경고(맵 패턴 등)는 주황 줄에 붉은 바탕
+        private void LookBannerWarn(bool warn)
+        {
+            var line = warn ? (Color)new Color32(255, 106, 42, 255) : HudGold;
+            _banner.style.borderTopColor = line;
+            _banner.style.borderBottomColor = line;
+            _banner.style.backgroundColor = warn ? new Color(40f / 255f, 6f / 255f, 4f / 255f, 0.78f) : new Color(5f / 255f, 6f / 255f, 10f / 255f, 0.72f);
+            _bannerTitle.style.color = warn ? (Color)new Color32(255, 178, 122, 255) : Color.white;
+        }
+
+        private static void TextLook(VisualElement e, int size, bool bold, Color color)
+        {
+            e.style.fontSize = size;
+            e.style.unityFontStyleAndWeight = bold ? FontStyle.Bold : FontStyle.Normal;
+            e.style.color = color;
+            e.style.whiteSpace = WhiteSpace.NoWrap;
+        }
+
+        private static void Shadow(VisualElement e, float y, float blur) =>
+            e.style.textShadow = new TextShadow { offset = new Vector2(0f, y), blurRadius = blur, color = new Color(0f, 0f, 0f, 0.95f) };
+
+        private static void Track(VisualElement e, float height, float radius)
+        {
+            e.style.height = height;
+            e.style.backgroundColor = HudTrack;
+            e.style.overflow = Overflow.Hidden;
+            Radius(e, radius);
+        }
+
+        private static void FillBar(VisualElement e, Color color, float radius, float widthPercent)
+        {
+            e.style.height = Length.Percent(100);
+            e.style.width = Length.Percent(widthPercent);
+            e.style.backgroundColor = color;
+            Radius(e, radius);
+        }
+
+        private static void Radius(VisualElement e, float r)
+        {
+            e.style.borderTopLeftRadius = r; e.style.borderTopRightRadius = r;
+            e.style.borderBottomLeftRadius = r; e.style.borderBottomRightRadius = r;
+        }
+
+        private static void Pad(VisualElement e, float vertical, float horizontal)
+        {
+            e.style.paddingTop = vertical; e.style.paddingBottom = vertical;
+            e.style.paddingLeft = horizontal; e.style.paddingRight = horizontal;
+        }
+
+        private static void Border(VisualElement e, float width, Color color)
+        {
+            e.style.borderTopWidth = width; e.style.borderBottomWidth = width; e.style.borderLeftWidth = width; e.style.borderRightWidth = width;
+            e.style.borderTopColor = color; e.style.borderBottomColor = color; e.style.borderLeftColor = color; e.style.borderRightColor = color;
+        }
+        #endregion
+
         #region Private - Helpers
         private VisualElement Layer(string className)
         {
@@ -1098,7 +1215,7 @@ namespace InGame.Battle.View
         private static VisualElement Element(VisualElement parent, string classes)
         {
             var element = new VisualElement();
-            foreach (var name in classes.Split(' ')) element.AddToClassList(name);
+            foreach (var name in classes.Split(' ')) { element.AddToClassList(name); Look(element, name); }
             parent.Add(element);
             return element;
         }
@@ -1107,6 +1224,7 @@ namespace InGame.Battle.View
         {
             var label = new Label(text);
             label.AddToClassList(className);
+            Look(label, className);
             parent.Add(label);
             return label;
         }
