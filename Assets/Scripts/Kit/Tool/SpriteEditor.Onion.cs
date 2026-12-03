@@ -200,7 +200,7 @@ namespace Kit.Tool
         private void TickOnion()
         {
             if (!_onion || _play || _onionStyle == 3 || _frames.Count < 2) return;
-            //2026/12/02 : 그리는 중엔 미룬다. 여러 프레임이 같이 쓰는 그림에 그리면 옆 프레임 윤곽선을 매 화면 통째로 다시 만들어 끊겼다. 손을 떼면 바로
+            //그리는 중에는 미루고 손을 떼면 바로 고친다. 여러 프레임이 같이 쓰는 그림에 그리면 옆 프레임 윤곽선을 매 화면 통째로 다시 만들어 끊기기 때문이다
             if (_drawing) return;
             bool changed = false;
             foreach (int f in OnionFrames())

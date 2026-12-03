@@ -40,7 +40,7 @@ namespace Kit.Tool
     public static class FxTweaks
     {
         #region Types
-        //───────── 원래 값 ─────────
+        //원래 값
         public sealed class Orig
         {
             public ParticleSystem.MinMaxCurve size, speed, life, rate, gravity;
@@ -78,8 +78,9 @@ namespace Kit.Tool
         }
 
         public static void Set(FxTweak t) { Map[t.prefab] = t; Save(t); }
+        #endregion
 
-        //───────── 경로 ─────────
+        #region Public - Prefab
         /// <summary>프리팹(인스턴스) 맨 위에서 이 오브젝트까지의 경로(맨 위 = ".").</summary>
         public static string PathOf(Transform root, Transform t)
         {

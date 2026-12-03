@@ -9,7 +9,7 @@ using UnityEngine.UIElements;
 namespace Kit.Overlay
 {
     /// <summary>
-    /// 수치 조절 창 (2026/11/30): 메인의 전투 수치 에셋(CombatTuning)을 실시간으로 바꾼다.
+    /// 수치 조절 창: 메인의 전투 수치 에셋(CombatTuning)을 실시간으로 바꾼다.
     /// [Tuning] 표시가 붙은 칸을 저절로 찾아 묶음별 슬라이더로 만든다(메인에 칸을 더하면 창에도 저절로 생긴다).
     /// 바꾸면 바로 게임에 반영되고, 0.5초 뒤 에셋에 저장된다(플레이를 끝내도 남는다). 위 찾기 칸으로 이름을 걸러 본다
     /// </summary>

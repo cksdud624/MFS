@@ -75,7 +75,6 @@ namespace Kit.Tool
         //채도 · 명도 사각의 한 변(px)
         private const int SvSize = 88;
 
-        //───────── 슬라이더 ─────────
         //슬라이더 묶음마다 보여 줄 채널. A는 투명도다
         private static readonly Dictionary<string, string[]> ModeChannels = new()
         {
@@ -84,7 +83,7 @@ namespace Kit.Tool
             ["CMYK"] = new[] { "C", "M", "Y", "K", "A" },
         };
 
-        //───────── 컬러 세트 ─────────
+        //컬러 세트 파일 경로
         private static string PalettePath => Path.Combine(ArtLib.Dir, "palette.txt");
 
         //채도 · 명도 사각 그림의 한 변(px)

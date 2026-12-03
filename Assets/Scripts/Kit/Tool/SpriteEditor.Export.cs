@@ -358,7 +358,7 @@ namespace Kit.Tool
         {
             if (_transform != null) CommitTransform();
             if (_dirty) Save();
-            //화면 연출(cut-) 그림은 화면 연출 에셋으로 (2026/12/02 화면 연출 이식)
+            //화면 연출(cut-) 그림은 화면 연출 에셋으로 내보낸다
             try { Say(IsCutKey(_key) ? ScreenCutExport.Export(_key) : BossArtExport.IsSweepKey(_key) ? BossArtExport.Export(BossArtExport.SweepFps) : MainClipExport.Export()); }
             catch (Exception e) { Say("게임에 넣기 실패: " + e.Message); }
         }

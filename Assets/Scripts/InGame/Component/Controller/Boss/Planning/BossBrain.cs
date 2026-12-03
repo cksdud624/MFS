@@ -163,7 +163,7 @@ namespace InGame.Component.Controller.Boss.Planning
         public void OnRecovered()
         {
             if (!TryGetDistance(out float distance) || distance > BossRecoverDistance) return;
-            //2026/11/28 : 굳음이 풀릴 때의 반응 카운터(패턴을 끊고 엇박에 나와 대응할 수 없었다)는 없앴다. 물러나기만 남긴다
+            //굳음이 풀릴 때 반응 카운터는 내지 않는다. 패턴을 끊고 엇박에 나와서 대응할 수 없다
             if (Random.value < BossRecoverEvadeChance) BackDash();
         }
 

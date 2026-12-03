@@ -10,7 +10,7 @@ using static Common.GameDefine;
 namespace Kit.Overlay
 {
     /// <summary>
-    /// 압축 패턴(P2-02) 고화질 그림 창 (2026/11/30, 예전 IMGUI 조절 창 BossCompressSweepPanel을 오버레이로 옮겼다). ` + C 또는 위 막대 버튼으로 연다.
+    /// 압축 패턴(P2-02) 고화질 그림 창. ` + C 또는 위 막대 버튼으로 연다.
     /// 메인의 설정 에셋(BossCompressSweepSettings)을 바로 고치고, 0.5초 뒤 에셋에 저장한다(플레이를 끝내도 남는다).
     /// 미리보기는 패턴 없이 그림만 한 번 지나가게 한다(BossCompressCyclesCommand.PreviewSweep)
     /// </summary>

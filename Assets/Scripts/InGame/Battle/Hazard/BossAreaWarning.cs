@@ -6,7 +6,7 @@ using static Common.GameDefine;
 namespace InGame.Battle.Hazard
 {
     /// <summary>
-    /// 공격 범위 예고 (2026/11/28 보스 전투 패턴 명세서: 시전 예정 · 피격 예정 시점을 눈으로 알 수 있게).
+    /// 공격 범위 예고. 시전 예정 · 피격 예정 시점을 눈으로 알 수 있게 한다.
     /// 맞을 자리에 옅은 사각형을 깔고, 칠 시각이 다가올수록 깜빡임이 빨라진다(GameDefine.GetWarningBlink). 치는 순간 하얗게 번쩍이고 사라진다.
     /// follow를 주면 lockTime까지 그 몸(바라보는 쪽 기준)을 따라가다가 그 뒤로는 그 자리에 굳는다 (방향 고정)
     /// </summary>

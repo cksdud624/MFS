@@ -1,5 +1,6 @@
 using System;
 using Common.UI;
+using InGame.Battle.View;
 using InGame.UI;
 using Title.UI;
 using TMPro;
@@ -13,7 +14,7 @@ using UnityEngine.UI;
 using static Common.GameDefine;
 
 /// <summary>
-/// UI 프리팹을 코드로 조립해서 저장한다 (로딩 화면, 타이틀 화면, 말풍선, 화면 페이드, 목표와 대화 아이콘, 퀘스트 안내, 보스 체력바).
+/// UI 프리팹을 코드로 조립해서 저장한다 (로딩 화면, 타이틀 화면, 말풍선, 화면 페이드, 목표와 대화 아이콘, 퀘스트 안내, 보스 체력바, 전투 화면 판).
 /// 레이아웃을 바꿀 때는 프리팹을 손으로 고치지 않고 여기를 고친 뒤 메뉴를 다시 실행한다.
 /// 저장 위치(AssetPathUI)가 Addressables에 폴더째 등록된 곳이라 따로 등록하지 않아도 주소로 로드된다
 /// </summary>
@@ -112,6 +113,82 @@ public static class UIPrefabBuilder
     private const float BossPatternFontSize = 36f;
     private static readonly Color BossPatternColor = new(1f, 0.95f, 0.6f);
 
+    //전투 화면 판. 길이는 모두 판의 기준 해상도(BattleStageReferenceResolution, 1600 × 900) 단위다.
+    //둥근 칸은 Unity에 들어 있는 둥근 스프라이트를 늘려 쓴다. 이 스프라이트의 모서리 반지름이 배율 1에서 이 길이라서, 원하는 반지름으로 나눈 값을 배율로 준다
+    private const string RoundedSpritePath = "UI/Skin/Background.psd";
+    private const float RoundedSpriteCornerRadius = 5f;
+    //글자 그림자. 폰트 머티리얼을 복사해 밑그림(underlay)을 켠 머티리얼을 폰트 옆에 둔다
+    private const string KoreanFontShadowMaterialPath = "Assets/Art/Font/NanumGothic/NanumGothic-Regular SDF Shadow.mat";
+    private static readonly Color StageShadowColor = new(0f, 0f, 0f, 0.95f);
+    private const float StageShadowOffsetY = -0.6f;
+    private const float StageShadowSoftness = 0.6f;
+    //HUD의 판(HP 카드, 충전 칸): 어두운 반투명 바탕에 가는 밝은 테두리, 큰 둥근 모서리
+    private static readonly Color StagePanelColor = new(10f / 255f, 12f / 255f, 18f / 255f, 0.78f);
+    private static readonly Color StagePanelDeepColor = new(10f / 255f, 12f / 255f, 18f / 255f, 0.84f);
+    private static readonly Color StageCardBorderColor = new(1f, 1f, 1f, 0.12f);
+    private static readonly Color StageCooldownBorderColor = new(1f, 1f, 1f, 0.14f);
+    private const float StagePanelRadius = 12f;
+    private const float StagePanelBorderWidth = 1f;
+    private static readonly Color StageTrackColor = new(1f, 1f, 1f, 0.10f);
+    private static readonly Color StageCooldownTrackColor = new(1f, 1f, 1f, 0.12f);
+    private static readonly Color StageGoldColor = new Color32(252, 213, 53, 255);
+    private static readonly Color StageSoftTextColor = new Color32(213, 217, 224, 255);
+    private static readonly Color StageRowNameColor = new Color32(242, 244, 248, 255);
+    //왼쪽 위 HP 카드: 자리와 폭, 안쪽 여백, 글 줄 높이, 막대 높이와 위 간격
+    private static readonly Vector2 StageHpCardPosition = new(18f, -18f);
+    private const float StageHpCardWidth = 300f;
+    private static readonly Vector2 StageCardPadding = new(14f, 10f);
+    private const float StageHpRowHeight = 20f;
+    private const float StageHpBarHeight = 12f;
+    private const float StageHpBarGap = 6f;
+    private const float StageHpLabelFontSize = 13f;
+    private const float StageHpValueFontSize = 16f;
+    //글자 사이 간격은 TMP 단위(글자 크기의 1/100)다. 예전 화면의 px 간격을 글자 크기로 나눠 옮겼다
+    private const float StageHpLabelSpacing = 23f;
+    //오른쪽 콤보: 화면 오른쪽 끝에서의 간격, 화면 위에서의 비율, 칸 크기, 숫자와 글의 크기
+    private const float StageComboRight = 28f;
+    private const float StageComboTopRatio = 0.22f;
+    private static readonly Vector2 StageComboSize = new(160f, 100f);
+    private const float StageComboNumberFontSize = 64f;
+    private const float StageComboNumberHeight = 78f;
+    private const float StageComboKeyFontSize = 13f;
+    private const float StageComboKeySpacing = 46f;
+    //오른쪽 아래 충전 칸: 자리, 폭, 안쪽 여백, 줄 높이와 줄 위아래 여백, 줄 안 좌우 여백, 위 글 줄과 게이지
+    private static readonly Vector2 StageCooldownPosition = new(-18f, 64f);
+    private const float StageCooldownWidth = 250f;
+    private static readonly Vector2 StageCooldownPadding = new(12f, 8f);
+    private const float StageCooldownRowHeight = 28f;
+    private const float StageCooldownRowMargin = 3f;
+    private const float StageCooldownRowInset = 4f;
+    private const float StageCooldownRowRadius = 6f;
+    private const float StageCooldownTopHeight = 18f;
+    private const float StageCooldownTopSpacing = 8f;
+    private const float StageCooldownBarGap = 4f;
+    private const float StageCooldownBarHeight = 6f;
+    private const float StageCooldownNameFontSize = 14f;
+    private const float StageCooldownPipFontSize = 14f;
+    private const float StageCooldownTimeFontSize = 12f;
+    //가운데 큰 알림: 화면 위에서의 비율, 높이, 안쪽 여백, 위아래 줄 두께, 제목과 부제
+    private const float StageBannerTopRatio = 0.3f;
+    private const float StageBannerPadding = 18f;
+    private const float StageBannerLineWidth = 2f;
+    private const float StageBannerTitleFontSize = 54f;
+    private const float StageBannerTitleHeight = 66f;
+    private const float StageBannerSubGap = 4f;
+    private const float StageBannerSubFontSize = 18f;
+    private const float StageBannerSubHeight = 24f;
+    //떠오르는 글자: 칸 크기와 글자 크기
+    private static readonly Vector2 StagePopSize = new(160f, 32f);
+    private const float StagePopFontSize = 24f;
+    //박 맞추기 수치(F9): 화면 아래에서의 높이(큰 스킬 게이지 위), 여백, 최소 높이, 바탕과 글
+    private const float StageReadoutBottom = 128f;
+    private static readonly RectOffset StageReadoutPadding = new(12, 12, 4, 4);
+    private const float StageReadoutMinHeight = 28f;
+    private const float StageReadoutRadius = 6f;
+    private const float StageReadoutFontSize = 14f;
+    private static readonly Color StageReadoutBackColor = new(0.04f, 0.05f, 0.07f, 0.85f);
+    private static readonly Color StageReadoutTextColor = new(0.93f, 0.95f, 0.98f);
+
     //타이틀 화면. 화면 전체를 덮는 바탕 위에 게임 이름을 두고 그 아래에 메뉴를 세로로 쌓는다.
     //타이틀 씬에는 캔버스가 이것 하나라서 순서를 따질 것이 없다
     private const int TitleSortingOrder = 0;
@@ -172,6 +249,14 @@ public static class UIPrefabBuilder
         BuildMarkerView();
         BuildQuestView();
         BuildBossView();
+        BuildBattleStageView();
+    }
+
+    [MenuItem("UI/Build Battle Stage View")]
+    public static void BuildBattleStageView()
+    {
+        if (TryGetFontAsset(out var fontAsset))
+            Build(UIBattleStageView, () => CreateBattleStageView(fontAsset, GetOrCreateShadowMaterial(fontAsset)));
     }
 
     [MenuItem("UI/Build Boss View")]
@@ -623,6 +708,291 @@ public static class UIPrefabBuilder
 
         return root;
     }
+
+    /// <summary>
+    /// 캔버스 → 표식 층, 이펙트 층, 글자 알림, 화면 가장자리, HUD(HP 카드, 콤보, 충전 칸), 큰 알림, 박 맞추기 수치 순으로 조립하고 BattleStageView에 이어준다.
+    /// 앞에 둔 것이 뒤에 그려진다. 선과 원을 그리는 층은 화면 전체를 덮는 그래픽(UIVectorGraphic)이고 BattleStageView가 매 프레임 채운다
+    /// </summary>
+    private static GameObject CreateBattleStageView(TMP_FontAsset fontAsset, Material shadowMaterial)
+    {
+        var root = CreateCanvas(UIBattleStageView, BattleStageSortingOrder);
+        //표식과 불꽃의 크기를 1600 × 900 화면에서 정했으므로 다른 UI와 기준 해상도가 다르다
+        root.GetComponent<CanvasScaler>().referenceResolution = BattleStageReferenceResolution;
+
+        var marks = CreateVectorLayer("Marks", root.transform);
+        var fx = CreateVectorLayer("Fx", root.transform);
+        var pops = CreateChild("Pops", root.transform);
+        Stretch(pops);
+        var popTemplate = CreateStageText("Pop", pops, fontAsset, shadowMaterial, StagePopFontSize, Color.white, TextAlignmentOptions.Center, true);
+        SetRect(popTemplate.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0.5f, 0.5f));
+        popTemplate.rectTransform.sizeDelta = StagePopSize;
+        popTemplate.overflowMode = TextOverflowModes.Overflow;
+        var hurtEdge = CreateVectorLayer("Hurt Edge", root.transform);
+
+        var hud = CreateChild("Hud", root.transform);
+        Stretch(hud);
+        CreateHpCard(hud, fontAsset, out var hpValue, out var hpFill, out var hpFillImage);
+        CreateCombo(hud, fontAsset, shadowMaterial, out var comboNumber, out var comboKey);
+        var cooldown = CreateStagePanel("Cooldown", hud, StagePanelDeepColor, StageCooldownBorderColor);
+        SetRect(cooldown, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f));
+        cooldown.anchoredPosition = StageCooldownPosition;
+        float rowStep = StageCooldownRowHeight + StageCooldownRowMargin * 2f;
+        cooldown.sizeDelta = new Vector2(StageCooldownWidth, StageCooldownPadding.y * 2f + rowStep * 3f);
+        var dashRow = CreateCooldownRow("Dash", cooldown, fontAsset, "대쉬", 0);
+        var counterRow = CreateCooldownRow("Counter", cooldown, fontAsset, "카운터", 1);
+        var ultRow = CreateCooldownRow("Ultimate", cooldown, fontAsset, "궁극기", 2);
+
+        var banner = CreateBanner(root.transform, fontAsset, shadowMaterial, out var bannerGroup, out var bannerBack, out var bannerTop, out var bannerBottom,
+            out var bannerTitle, out var bannerSub);
+        var readoutBox = CreateReadout(root.transform, fontAsset, out var readout);
+
+        var serializedView = new SerializedObject(root.AddComponent<BattleStageView>());
+        serializedView.FindProperty("_canvas").objectReferenceValue = root.GetComponent<Canvas>();
+        serializedView.FindProperty("_marks").objectReferenceValue = marks;
+        serializedView.FindProperty("_fxGraphic").objectReferenceValue = fx;
+        serializedView.FindProperty("_hurtEdge").objectReferenceValue = hurtEdge;
+        serializedView.FindProperty("_popRoot").objectReferenceValue = pops;
+        serializedView.FindProperty("_popTemplate").objectReferenceValue = popTemplate;
+        serializedView.FindProperty("_hud").objectReferenceValue = hud.gameObject;
+        serializedView.FindProperty("_hpValue").objectReferenceValue = hpValue;
+        serializedView.FindProperty("_hpFill").objectReferenceValue = hpFill;
+        serializedView.FindProperty("_hpFillImage").objectReferenceValue = hpFillImage;
+        serializedView.FindProperty("_comboNumber").objectReferenceValue = comboNumber;
+        serializedView.FindProperty("_comboKey").objectReferenceValue = comboKey;
+        serializedView.FindProperty("_dashRow").objectReferenceValue = dashRow;
+        serializedView.FindProperty("_counterRow").objectReferenceValue = counterRow;
+        serializedView.FindProperty("_ultRow").objectReferenceValue = ultRow;
+        serializedView.FindProperty("_banner").objectReferenceValue = banner;
+        serializedView.FindProperty("_bannerGroup").objectReferenceValue = bannerGroup;
+        serializedView.FindProperty("_bannerBack").objectReferenceValue = bannerBack;
+        serializedView.FindProperty("_bannerTopLine").objectReferenceValue = bannerTop;
+        serializedView.FindProperty("_bannerBottomLine").objectReferenceValue = bannerBottom;
+        serializedView.FindProperty("_bannerTitle").objectReferenceValue = bannerTitle;
+        serializedView.FindProperty("_bannerSub").objectReferenceValue = bannerSub;
+        serializedView.FindProperty("_readoutBox").objectReferenceValue = readoutBox.gameObject;
+        serializedView.FindProperty("_readout").objectReferenceValue = readout;
+        serializedView.ApplyModifiedPropertiesWithoutUndo();
+
+        return root;
+    }
+
+    /// <summary>
+    /// 왼쪽 위 HP 카드. 위 줄에 "HP"와 숫자를 양 끝에 두고, 아래에 막대를 둔다.
+    /// 채움은 막대 안에 꽉 차게 두고, BattleStageView가 오른쪽 끝(anchorMax.x)을 남은 비율로 옮긴다
+    /// </summary>
+    private static void CreateHpCard(Transform parent, TMP_FontAsset fontAsset, out TMP_Text value, out RectTransform fill, out Image fillImage)
+    {
+        var card = CreateStagePanel("Hp Card", parent, StagePanelColor, StageCardBorderColor);
+        SetRect(card, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f));
+        card.anchoredPosition = StageHpCardPosition;
+        card.sizeDelta = new Vector2(StageHpCardWidth, StageCardPadding.y * 2f + StageHpRowHeight + StageHpBarGap + StageHpBarHeight);
+
+        var label = CreateText("Label", card, fontAsset, StageHpLabelFontSize, StageGoldColor, TextAlignmentOptions.Left);
+        label.fontStyle = FontStyles.Bold;
+        label.characterSpacing = StageHpLabelSpacing;
+        label.text = "HP";
+        PlaceRow(label.rectTransform, StageCardPadding, StageCardPadding.y, StageHpRowHeight);
+
+        var valueText = CreateText("Value", card, fontAsset, StageHpValueFontSize, Color.white, TextAlignmentOptions.Right);
+        valueText.fontStyle = FontStyles.Bold;
+        valueText.text = "100";
+        PlaceRow(valueText.rectTransform, StageCardPadding, StageCardPadding.y, StageHpRowHeight);
+        value = valueText;
+
+        var bar = CreateRoundedImage("Bar", card, StageTrackColor, StageHpBarHeight * 0.5f);
+        PlaceRow(bar.rectTransform, StageCardPadding, StageCardPadding.y + StageHpRowHeight + StageHpBarGap, StageHpBarHeight);
+        fillImage = CreateRoundedImage("Fill", bar.rectTransform, StageHpHighColor, StageHpBarHeight * 0.5f);
+        fill = fillImage.rectTransform;
+        SetRect(fill, Vector2.zero, Vector2.one, new Vector2(0f, 0.5f));
+        fill.offsetMin = Vector2.zero;
+        fill.offsetMax = Vector2.zero;
+    }
+
+    /// <summary>오른쪽 콤보. 큰 숫자 아래에 "COMBO"를 가운데 맞춰 둔다. 숫자는 맞힐 때 가운데를 축으로 커졌다 줄어든다</summary>
+    private static void CreateCombo(Transform parent, TMP_FontAsset fontAsset, Material shadowMaterial, out TMP_Text number, out TMP_Text key)
+    {
+        var combo = CreateChild("Combo", parent);
+        SetRect(combo, new Vector2(1f, 1f - StageComboTopRatio), new Vector2(1f, 1f - StageComboTopRatio), new Vector2(1f, 1f));
+        combo.anchoredPosition = new Vector2(-StageComboRight, 0f);
+        combo.sizeDelta = StageComboSize;
+
+        number = CreateStageText("Number", combo, fontAsset, shadowMaterial, StageComboNumberFontSize, Color.white, TextAlignmentOptions.Center, true);
+        PlaceRow(number.rectTransform, Vector2.zero, 0f, StageComboNumberHeight);
+        SetPivotKeepRect(number.rectTransform, new Vector2(0.5f, 0.5f));
+
+        key = CreateText("Key", combo, fontAsset, StageComboKeyFontSize, StageGoldColor, TextAlignmentOptions.Top);
+        key.fontStyle = FontStyles.Bold;
+        key.characterSpacing = StageComboKeySpacing;
+        key.textWrappingMode = TextWrappingModes.NoWrap;
+        key.text = "COMBO";
+        PlaceRow(key.rectTransform, Vector2.zero, StageComboNumberHeight, StageComboSize.y - StageComboNumberHeight);
+    }
+
+    /// <summary>
+    /// 충전 칸의 줄 하나. 위 줄에 이름, 찬 횟수 점, 남은 시간을 왼쪽부터 놓고(점이 남는 폭을 채워 시간을 오른쪽 끝으로 민다) 아래에 게이지를 둔다.
+    /// 줄 바탕은 평소에 투명하고, 차오른 순간 BattleCooldownRow가 금빛으로 칠한다
+    /// </summary>
+    private static BattleCooldownRow CreateCooldownRow(string name, RectTransform parent, TMP_FontAsset fontAsset, string label, int index)
+    {
+        float rowStep = StageCooldownRowHeight + StageCooldownRowMargin * 2f;
+        var background = CreateRoundedImage(name, parent, Color.clear, StageCooldownRowRadius);
+        var row = background.rectTransform;
+        PlaceRow(row, new Vector2(StageCooldownPadding.x, 0f), StageCooldownPadding.y + rowStep * index + StageCooldownRowMargin, StageCooldownRowHeight);
+        //줄이 커질 때 가운데를 축으로 커지게 한다
+        SetPivotKeepRect(row, new Vector2(0.5f, 0.5f));
+        var group = row.gameObject.AddComponent<CanvasGroup>();
+        group.interactable = false;
+        group.blocksRaycasts = false;
+        group.alpha = StageCooldownDimAlpha;
+
+        var inset = new Vector2(StageCooldownRowInset, 0f);
+        var top = CreateChild("Top", row);
+        PlaceRow(top, inset, 0f, StageCooldownTopHeight);
+        var layout = top.gameObject.AddComponent<HorizontalLayoutGroup>();
+        layout.spacing = StageCooldownTopSpacing;
+        layout.childAlignment = TextAnchor.MiddleLeft;
+        layout.childControlWidth = true;
+        layout.childControlHeight = true;
+        layout.childForceExpandWidth = false;
+        layout.childForceExpandHeight = true;
+
+        var nameText = CreateText("Name", top, fontAsset, StageCooldownNameFontSize, StageRowNameColor, TextAlignmentOptions.Left);
+        nameText.fontStyle = FontStyles.Bold;
+        nameText.textWrappingMode = TextWrappingModes.NoWrap;
+        nameText.text = label;
+        var pips = CreateText("Pips", top, fontAsset, StageCooldownPipFontSize, StageGoldColor, TextAlignmentOptions.Left);
+        pips.textWrappingMode = TextWrappingModes.NoWrap;
+        pips.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
+        var time = CreateText("Time", top, fontAsset, StageCooldownTimeFontSize, StageSoftTextColor, TextAlignmentOptions.Right);
+        time.fontStyle = FontStyles.Bold;
+        time.textWrappingMode = TextWrappingModes.NoWrap;
+
+        var bar = CreateRoundedImage("Bar", row, StageCooldownTrackColor, StageCooldownBarHeight * 0.5f);
+        PlaceRow(bar.rectTransform, inset, StageCooldownTopHeight + StageCooldownBarGap, StageCooldownBarHeight);
+        var fillImage = CreateRoundedImage("Fill", bar.rectTransform, StageCooldownFillColor, StageCooldownBarHeight * 0.5f);
+        var fill = fillImage.rectTransform;
+        SetRect(fill, Vector2.zero, new Vector2(0f, 1f), new Vector2(0f, 0.5f));
+        fill.offsetMin = Vector2.zero;
+        fill.offsetMax = Vector2.zero;
+
+        var cooldownRow = row.gameObject.AddComponent<BattleCooldownRow>();
+        var serializedRow = new SerializedObject(cooldownRow);
+        serializedRow.FindProperty("_group").objectReferenceValue = group;
+        serializedRow.FindProperty("_background").objectReferenceValue = background;
+        serializedRow.FindProperty("_pips").objectReferenceValue = pips;
+        serializedRow.FindProperty("_time").objectReferenceValue = time;
+        serializedRow.FindProperty("_fill").objectReferenceValue = fill;
+        serializedRow.FindProperty("_fillImage").objectReferenceValue = fillImage;
+        serializedRow.ApplyModifiedPropertiesWithoutUndo();
+        return cooldownRow;
+    }
+
+    /// <summary>
+    /// 가운데 큰 알림. 화면 가로 전체에 걸친 띠에 위아래 줄을 두르고 제목과 부제를 가운데에 둔다.
+    /// 나타나고 사라지는 투명도는 CanvasGroup으로, 처음에 가로로 늘었다 줄어드는 것은 크기로 BattleStageView가 정한다
+    /// </summary>
+    private static RectTransform CreateBanner(Transform parent, TMP_FontAsset fontAsset, Material shadowMaterial, out CanvasGroup group, out Image back,
+        out Image topLine, out Image bottomLine, out TMP_Text title, out TMP_Text sub)
+    {
+        float height = StageBannerPadding * 2f + StageBannerTitleHeight + StageBannerSubGap + StageBannerSubHeight;
+        var banner = CreateChild("Banner", parent);
+        SetRect(banner, new Vector2(0f, 1f - StageBannerTopRatio), new Vector2(1f, 1f - StageBannerTopRatio), new Vector2(0.5f, 1f));
+        banner.offsetMin = new Vector2(0f, -height);
+        banner.offsetMax = Vector2.zero;
+        group = banner.gameObject.AddComponent<CanvasGroup>();
+        group.interactable = false;
+        group.blocksRaycasts = false;
+        group.alpha = 0f;
+
+        back = banner.gameObject.AddComponent<Image>();
+        back.color = StageBannerBackColor;
+        back.raycastTarget = false;
+
+        topLine = CreateLine("Top Line", banner, true);
+        bottomLine = CreateLine("Bottom Line", banner, false);
+
+        title = CreateStageText("Title", banner, fontAsset, shadowMaterial, StageBannerTitleFontSize, StageBannerTitleColor, TextAlignmentOptions.Center, true);
+        PlaceRow(title.rectTransform, Vector2.zero, StageBannerPadding, StageBannerTitleHeight);
+        sub = CreateText("Sub", banner, fontAsset, StageBannerSubFontSize, StageSoftTextColor, TextAlignmentOptions.Center);
+        sub.fontStyle = FontStyles.Bold;
+        sub.textWrappingMode = TextWrappingModes.NoWrap;
+        PlaceRow(sub.rectTransform, Vector2.zero, StageBannerPadding + StageBannerTitleHeight + StageBannerSubGap, StageBannerSubHeight);
+        return banner;
+    }
+
+    //큰 알림 띠의 위나 아래 가장자리 줄
+    private static Image CreateLine(string name, RectTransform parent, bool top)
+    {
+        var line = CreateChild(name, parent);
+        float y = top ? 1f : 0f;
+        SetRect(line, new Vector2(0f, y), new Vector2(1f, y), new Vector2(0.5f, y));
+        line.sizeDelta = new Vector2(0f, StageBannerLineWidth);
+        line.anchoredPosition = Vector2.zero;
+        var image = line.gameObject.AddComponent<Image>();
+        image.color = StageBannerLineColor;
+        image.raycastTarget = false;
+        return image;
+    }
+
+    /// <summary>화면 아래 가운데의 박 맞추기 수치(F9). 글 길이에 맞춰 바탕이 늘어난다</summary>
+    private static RectTransform CreateReadout(Transform parent, TMP_FontAsset fontAsset, out TMP_Text text)
+    {
+        var box = CreateRoundedImage("Readout", parent, StageReadoutBackColor, StageReadoutRadius).rectTransform;
+        SetRect(box, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f));
+        box.anchoredPosition = new Vector2(0f, StageReadoutBottom);
+        var layout = box.gameObject.AddComponent<HorizontalLayoutGroup>();
+        layout.padding = StageReadoutPadding;
+        layout.childControlWidth = true;
+        layout.childControlHeight = true;
+        var fitter = box.gameObject.AddComponent<ContentSizeFitter>();
+        fitter.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
+        fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+        text = CreateText("Text", box, fontAsset, StageReadoutFontSize, StageReadoutTextColor, TextAlignmentOptions.Center);
+        text.textWrappingMode = TextWrappingModes.NoWrap;
+        text.gameObject.AddComponent<LayoutElement>().minHeight = StageReadoutMinHeight;
+        return box;
+    }
+
+    //HUD의 판: 둥근 테두리 위에 테두리 두께만큼 들인 둥근 바탕을 올린다
+    private static RectTransform CreateStagePanel(string name, Transform parent, Color color, Color borderColor)
+    {
+        var border = CreateRoundedImage(name, parent, borderColor, StagePanelRadius).rectTransform;
+        var fill = CreateRoundedImage("Fill", border, color, StagePanelRadius - StagePanelBorderWidth).rectTransform;
+        SetRect(fill, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f));
+        fill.offsetMin = new Vector2(StagePanelBorderWidth, StagePanelBorderWidth);
+        fill.offsetMax = new Vector2(-StagePanelBorderWidth, -StagePanelBorderWidth);
+        return border;
+    }
+
+    //화면 전체를 덮는 그리기 층
+    private static UIVectorGraphic CreateVectorLayer(string name, Transform parent)
+    {
+        var layer = CreateChild(name, parent);
+        Stretch(layer);
+        var graphic = layer.gameObject.AddComponent<UIVectorGraphic>();
+        graphic.raycastTarget = false;
+        return graphic;
+    }
+
+    //그림자가 있는 굵은 글. 그림자가 없으면 밝은 바탕 위에서 읽히지 않는 글(콤보 숫자, 큰 알림 제목, 떠오르는 글자)에 쓴다
+    private static TextMeshProUGUI CreateStageText(string name, Transform parent, TMP_FontAsset fontAsset, Material shadowMaterial, float fontSize, Color color,
+        TextAlignmentOptions alignment, bool bold)
+    {
+        var text = CreateText(name, parent, fontAsset, fontSize, color, alignment);
+        if (bold) text.fontStyle = FontStyles.Bold;
+        text.textWrappingMode = TextWrappingModes.NoWrap;
+        if (shadowMaterial != null) text.fontSharedMaterial = shadowMaterial;
+        return text;
+    }
+
+    //부모 안에서 좌우 여백(padding.x)을 두고 위에서 top만큼 내려온 곳에 높이 height인 줄을 둔다
+    private static void PlaceRow(RectTransform rect, Vector2 padding, float top, float height)
+    {
+        SetRect(rect, new Vector2(0f, 1f), Vector2.one, new Vector2(0.5f, 1f));
+        rect.offsetMin = new Vector2(padding.x, -top - height);
+        rect.offsetMax = new Vector2(-padding.x, -top);
+    }
     #endregion
 
     #region Private - Common
@@ -735,6 +1105,57 @@ public static class UIPrefabBuilder
         rect.anchorMin = anchorMin;
         rect.anchorMax = anchorMax;
         rect.pivot = pivot;
+    }
+
+    //부모를 꽉 채운다
+    private static void Stretch(RectTransform rect)
+    {
+        SetRect(rect, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f));
+        rect.offsetMin = Vector2.zero;
+        rect.offsetMax = Vector2.zero;
+    }
+
+    //칸의 자리와 크기는 그대로 두고 축(크기를 바꿀 때의 가운데)만 옮긴다
+    private static void SetPivotKeepRect(RectTransform rect, Vector2 pivot)
+    {
+        var delta = pivot - rect.pivot;
+        var size = rect.rect.size;
+        rect.pivot = pivot;
+        rect.anchoredPosition += new Vector2(delta.x * size.x, delta.y * size.y);
+    }
+
+    //둥근 모서리 칸. Unity에 들어 있는 둥근 스프라이트를 9칸으로 늘려 쓰고, 모서리 반지름은 배율로 맞춘다
+    private static Image CreateRoundedImage(string name, Transform parent, Color color, float radius)
+    {
+        var image = CreateChild(name, parent).gameObject.AddComponent<Image>();
+        image.sprite = AssetDatabase.GetBuiltinExtraResource<Sprite>(RoundedSpritePath);
+        image.type = Image.Type.Sliced;
+        image.pixelsPerUnitMultiplier = RoundedSpriteCornerRadius / Mathf.Max(0.5f, radius);
+        image.color = color;
+        image.raycastTarget = false;
+        return image;
+    }
+
+    /// <summary>
+    /// 한글 폰트 머티리얼에 밑그림(underlay)을 켠 글자 그림자 머티리얼을 찾고, 없으면 만든다.
+    /// 폰트 에셋의 기본 머티리얼을 바꾸면 모든 글에 그림자가 생기므로 복사본을 폰트 옆에 따로 둔다. 만들지 못하면 null이라 그림자 없이 간다
+    /// </summary>
+    private static Material GetOrCreateShadowMaterial(TMP_FontAsset fontAsset)
+    {
+        var material = AssetDatabase.LoadAssetAtPath<Material>(KoreanFontShadowMaterialPath);
+        if (material != null) return material;
+        if (fontAsset == null || fontAsset.material == null) return null;
+
+        material = new Material(fontAsset.material) { name = $"{fontAsset.name} Shadow" };
+        material.EnableKeyword(ShaderUtilities.Keyword_Underlay);
+        material.SetColor(ShaderUtilities.ID_UnderlayColor, StageShadowColor);
+        material.SetFloat(ShaderUtilities.ID_UnderlayOffsetY, StageShadowOffsetY);
+        material.SetFloat(ShaderUtilities.ID_UnderlaySoftness, StageShadowSoftness);
+        AssetDatabase.CreateAsset(material, KoreanFontShadowMaterialPath);
+        AssetDatabase.SaveAssets();
+
+        Debug.Log($"[UI] 글자 그림자 머티리얼 생성 : {KoreanFontShadowMaterialPath}");
+        return material;
     }
 
     private static void Save(GameObject root, string viewName)

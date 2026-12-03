@@ -231,7 +231,8 @@ namespace Kit.Tool
                 vb.AddToClassList("ae-tl-mini"); vb.EnableInClassList("ae-btn--on", row.Visible); nm.Add(vb);
                 var lk = new Button(() => RowPropOne(rr, x => x.Locked = !x.Locked)) { text = row.Locked ? "잠" : "–", tooltip = "잠금(이 레이어만)" };
                 lk.AddToClassList("ae-tl-mini"); lk.EnableInClassList("ae-btn--on", row.Locked); nm.Add(lk);
-                var nb = new Button { text = KitLayerExport.LayerName(row.Name) + (KitLayerExport.IsPrefabLayer(row.Name) ? " ◆" : "") + (row.Clip ? " ↳" : "") + (row.Opacity < OpacityLabelMax ? $"  {row.Opacity * 100:0}%" : ""), tooltip = row.Name + "\n누르면 고름 · Ctrl+누르기 = 더 고르기 · Shift+누르기 = 범위 · 두 번 누르면 이름 바꾸기" };      //2026/12/02 : 줄어든 이름의 전체를 툴팁 첫 줄에
+                //칸 안에서는 이름이 줄어들 수 있으므로 표시까지 붙은 전체 이름을 툴팁 첫 줄에 보인다
+                var nb = new Button { text = KitLayerExport.LayerName(row.Name) + (KitLayerExport.IsPrefabLayer(row.Name) ? " ◆" : "") + (row.Clip ? " ↳" : "") + (row.Opacity < OpacityLabelMax ? $"  {row.Opacity * 100:0}%" : ""), tooltip = row.Name + "\n누르면 고름 · Ctrl+누르기 = 더 고르기 · Shift+누르기 = 범위 · 두 번 누르면 이름 바꾸기" };
                 nb.RegisterCallback<ClickEvent>(e => { if (e.clickCount <= 1) RowClick(rr, e.ctrlKey || e.commandKey, e.shiftKey); });
                 nb.AddToClassList("ae-tl-label"); nm.Add(nb);
                 nb.RegisterCallback<PointerDownEvent>(e => { if (e.button == 0 && e.clickCount >= 2) { e.StopImmediatePropagation(); StartRename(nm, nb, rr); } }, TrickleDown.TrickleDown);
@@ -266,7 +267,7 @@ namespace Kit.Tool
         {
             if (_readOnly || r < 0 || r >= _rows.Count) return;
             _rowIndex = r;
-            //표시(프리팹 · 그릴 곳)를 뺀 이름만 고친다 (2026/12/02 레이어 프리팹 이식)
+            //표시(프리팹, 그릴 곳)를 뺀 이름만 고친다
             var tf = new TextField { value = KitLayerExport.LayerName(_rows[r].Name) };
             tf.AddToClassList("ae-text"); tf.AddToClassList("ae-tl-rename");
             int at = host.IndexOf(nb);

@@ -14,6 +14,11 @@ namespace Kit.Tool
     //SpriteEditor의 가져오기: 그림 파일(PNG · JPG · PSD)을 레이어나 프레임으로 넣는다
     public sealed partial class SpriteEditor
     {
+        #region Fields
+        //PNG 폴더의 파일 이름을 비교할 때 이름 속 숫자를 채우는 자릿수
+        private const int NaturalKeyDigits = 10;
+        #endregion
+
         #region Event Handlers
         private void DrawImpGrid(MeshGenerationContext ctx)
         {
@@ -80,7 +85,7 @@ namespace Kit.Tool
             }
         }
 
-        /// <summary>폴더 안의 PNG · JPG — 이름 속 숫자는 자릿수를 맞춰 비교(2 가 10 보다 앞).</summary>
+        /// <summary>폴더 안의 PNG와 JPG를 이름 순으로 돌려준다. 이름 속 숫자는 자릿수를 맞춰 비교해서 2가 10보다 앞에 온다.</summary>
         private static List<string> PngFiles(string dir)
         {
             try
@@ -92,7 +97,8 @@ namespace Kit.Tool
             catch { return new List<string>(); }
         }
 
-        private static string NaturalKey(string s) => Regex.Replace(s.ToLowerInvariant(), @"\d+", m => m.Value.PadLeft(10, '0'));
+        //이름 속 숫자를 NaturalKeyDigits 자리로 채운 비교용 이름
+        private static string NaturalKey(string s) => Regex.Replace(s.ToLowerInvariant(), @"\d+", m => m.Value.PadLeft(NaturalKeyDigits, '0'));
 
         private static HashSet<string> LoadHidden()
         {
@@ -381,7 +387,7 @@ namespace Kit.Tool
             catch (Exception e) { Say("가져오기 실패: " + e.Message); }
         }
 
-        /// <summary>PNG 폴더 → 지금 동작 뒤에 새 프레임들(한 장 = 한 프레임, 아래 가운데 기준). 가장 큰 그림에 맞춰 캔버스를 키움(잠금 끔일 때).</summary>
+        /// <summary>PNG 폴더를 지금 동작 뒤에 새 프레임들로 넣는다. 한 장이 한 프레임이고 아래 가운데 기준이다. 캔버스 잠금을 껐으면 가장 큰 그림에 맞춰 캔버스를 키운다.</summary>
         private void ImportPngFolder(string dir)
         {
             try

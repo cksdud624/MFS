@@ -2,14 +2,15 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using InGame.Battle;
 using InGame.Fx;
 using UnityEngine;
 
 namespace Kit.Tool
 {
     /// <summary>
-    /// 작업실 미리보기 = 실제 전투 화면일 때, 연출 카드, 빠른 조율, 캐릭터 그림 띠를 실제 게임 위에서 보여 주는 연결 (2026/11/30).
-    ///  · 재생기: 실제 게임의 연출 재생기(FxPlayer.Main, 메인 FxBridge가 만든다)를 그대로 쓴다
+    /// 작업실 미리보기가 실제 전투 화면일 때, 연출 카드, 빠른 조율, 캐릭터 그림 띠를 실제 게임 위에서 보여 주는 연결이다.
+    ///  · 재생기: 실제 게임의 연출 재생기(BattleToolLink.Battle.Fx. GameController가 만든다)를 그대로 쓴다
     ///  · 위치: 실제 플레이어와 결투자 자리로 만든 FxCtx는 작업 오버레이(Kit.Overlay)가 Provider로 넣어 준다. 메인 전투를 들여다보는 일은 오버레이가 한 곳에서 맡는다
     ///  · 그림 띠: 카드 미리보기 동안 보여 줄 킷 그림(HeroArt, HeroMs)을 여기 적어 두면 오버레이가 실제 플레이어 스프라이트에 입힌다
     ///  · 빠른 조율: 실제 재생기가 프리팹을 만들 때(FxPlayer.Spawned) 빠른 조율 표(FxTweak) 값을 입힌다 (에디터에서 킷이 있을 때만)
@@ -100,7 +101,7 @@ namespace Kit.Tool
         public static Action<bool, int> SetSweepEase;
         /// <summary>(근경인지) 고른 빠르기 변화 프리셋 번호</summary>
         public static Func<bool, int> GetSweepEase;
-        /// <summary>(초) 작업실이 게임을 멈춰 두었어도 그동안 게임을 돌린다 (화면 연출 미리보기) (2026/12/02 화면 연출 이식)</summary>
+        /// <summary>(초) 작업실이 게임을 멈춰 두었어도 그동안 게임을 돌린다 (화면 연출 미리보기)</summary>
         public static Action<float> RunGameFor;
         /// <summary>(근경인지) 압축 패턴의 화면 연출 (그림 이름, 규칙 이름). 비어 있으면 고화질 그림</summary>
         public static Func<bool, (string art, string rule)> GetCompressCut;
@@ -126,9 +127,11 @@ namespace Kit.Tool
         private static readonly Dictionary<GameObject, List<(string path, ParticleSystem ps, FxTweaks.Orig orig)>> Origs = new();
 
         /// <summary>실제 게임 재생기로 미리보기할 수 있는지</summary>
-        public static bool Live => Enabled && Provider != null && FxPlayer.Main != null && FxPlayer.Main.Director != null;
+        public static bool Live => Enabled && Provider != null && GamePlayer != null && GamePlayer.Director != null;
         /// <summary>실제 게임 재생기의 연출 감독. 미리보기할 수 없으면 null</summary>
-        public static FxDirector Director => Live ? FxPlayer.Main.Director : null;
+        public static FxDirector Director => Live ? GamePlayer.Director : null;
+        /// <summary>지금 전투의 연출 재생기. 전투가 없으면 null</summary>
+        public static FxPlayer GamePlayer => BattleToolLink.Battle?.Fx;
         /// <summary>실제로 해 보기가 진행 중인지</summary>
         public static bool RunActive => Runner != null && Runner.Active;
         #endregion
@@ -153,7 +156,7 @@ namespace Kit.Tool
             if (tex == null) return null;
             float fv = a.H > 0 ? a.Foot / (float)a.H : 0f;
             var pivot = a.Center ? new Vector2(0.5f, 0.5f) : new Vector2(0.5f, Mathf.Max(0f, fv));
-            //프리팹 레이어가 있으면 본체만 입히고 레이어는 게임과 같이 따로 그린다 (작업실 미리보기 레이어) (2026/12/02 레이어 프리팹 이식)
+            //프리팹 레이어가 있으면 본체만 입히고, 레이어는 작업실 미리보기 레이어(KitLayerLive)로 게임과 같이 따로 그린다
             var body = KitLayerLive.BodySprites(HeroArt, pivot, MainClipExport.MainPpu);
             int cut = body != null ? Array.IndexOf(a.Frames, tex) : -1;
             if (cut >= 0 && cut < body.Length && body[cut] != null) return body[cut];

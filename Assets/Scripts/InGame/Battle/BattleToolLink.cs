@@ -1,4 +1,5 @@
 using System;
+using InGame.Context;
 using InGame.Fx;
 using UnityEngine;
 
@@ -6,10 +7,11 @@ namespace InGame.Battle
 {
     /// <summary>
     /// 작업 도구(킷 작업실, 작업 오버레이)가 전투를 들여다보고 멈추는 통로. 도구 쪽이 값을 넣고 빼며, 전투 쪽은 누가 넣는지 모른다.
-    ///  · Panel : 전투 화면 판(BattleStageView, UI Toolkit)이 화면 대신 그릴 텍스처
+    ///  · Panel : 전투 화면 판(BattleStageView, uGUI)이 화면 대신 그릴 텍스처. 있는 동안 판은 전용 카메라로 이 텍스처에 그린다
     ///  · Gui : IMGUI 표시(BattleHud, BattleCues, BattleFeel 섬광, 연출 재생기 섬광)가 화면 대신 그릴 텍스처. 프레임마다 첫 그리기 때 지운다
     ///  · HideBattleUi : 도구가 화면을 덮는 동안 전투 화면 정보와 IMGUI 표시를 숨긴다
     ///  · TimeScale : 전투 빠르기와 히트스톱 위에 곱하는 배율 (1 = 그대로, 0 = 멈춤)
+    ///  · Battle : 지금 돌고 있는 전투 (에디터 전용. 도구가 연출 재생기와 레이어 프리팹 사전을 볼 때)
     /// 아무도 값을 넣지 않으면 평소와 같다. 전투 오브젝트보다 먼저 있고 씬을 넘어도 남는 도구가 쓰므로 Context가 아니라 static으로 둔다
     /// </summary>
     public static class BattleToolLink
@@ -104,6 +106,19 @@ namespace InGame.Battle
             GL.LoadPixelMatrix(0, Screen.width, Screen.height, 0);
             return new GuiScope(previous);
         }
+        #endregion
+
+        #region Editor
+#if UNITY_EDITOR
+        /// <summary>
+        /// 지금 돌고 있는 전투. 도구가 연출 재생기(Fx)와 레이어 프리팹 사전(SpriteLayers)을 들여다볼 때 쓴다. 전투가 없으면 null이다.
+        /// 게임 코드는 이것을 읽지 않고 자기 Context로 닿는다
+        /// </summary>
+        public static BattleContext Battle { get; private set; }
+
+        /// <summary>GameController가 전투를 준비하면 넣고 씬이 내려가면 null로 비운다</summary>
+        public static void SetBattle(BattleContext battle) => Battle = battle;
+#endif
         #endregion
     }
 }

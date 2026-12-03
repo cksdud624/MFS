@@ -1,6 +1,8 @@
 using System.Threading;
 using Common;
 using Cysharp.Threading.Tasks;
+using InGame.Component;
+using InGame.Fx;
 using UnityEngine;
 using static Common.GameDefine;
 
@@ -34,9 +36,9 @@ namespace InGame.Battle.Hazard
 
         /// <summary>
         /// 그림 한 번을 지나가게 하고 다 지나가면 끝난다. spaceCenter는 압축 공간 가운데(월드), direction은 지나가는 쪽(+1 오른쪽으로, -1 왼쪽으로)이다.
-        /// 크기와 기본 경로 길이는 시작할 때의 화면 크기로 한 번 정한다(근경이 화면을 가리는 크기). 그림 순서와 재질은 reference(결투자 몸 그림)를 따른다
+        /// 크기와 기본 경로 길이는 시작할 때의 화면 크기로 한 번 정한다(근경이 화면을 가리는 크기). 그림 순서와 재질은 reference(결투자 몸 그림)를 따르고, 레이어 프리팹은 spriteLayers에서 찾는다
         /// </summary>
-        public static async UniTask Play(Sprite[] frames, Vector2 spaceCenter, float direction, BossCompressSweepSettings.Image look, SpriteRenderer reference,
+        public static async UniTask Play(Sprite[] frames, Vector2 spaceCenter, float direction, BossCompressSweepSettings.Image look, SpriteRenderer reference, SpriteLayerLibrary spriteLayers,
             int orderOffset, float fps, float duration, CancellationToken cancellationToken)
         {
             var go = new GameObject("Boss HiRes Sweep");
@@ -55,8 +57,8 @@ namespace InGame.Battle.Hazard
                 }
                 renderer.sortingOrder = baseOrder + orderOffset;
                 renderer.color = new Color(look.Brightness, look.Brightness, look.Brightness, 1f);
-                //레이어 프리팹: 압축 패턴 그림도 캐릭터와 같은 장치로 따로 그릴 레이어를 띄운다 (2026/12/02 킷 레이어 프리팹 · 프로그래머 확인 전)
-                go.AddComponent<InGame.Component.SpriteLayerFollower>().Init();
+                //압축 패턴 그림도 캐릭터와 같은 방식으로 레이어 프리팹의 레이어를 따로 띄운다
+                go.AddComponent<SpriteLayerFollower>().Init(spriteLayers);
 
                 var anchor = new Vector2(spaceCenter.x, spaceCenter.y + look.OffsetY);
                 var view = GetViewRect();
@@ -70,7 +72,7 @@ namespace InGame.Battle.Hazard
                 go.transform.localScale = new Vector3(scale, scale, 1f);
 
                 float begin = Time.time;
-                duration = Mathf.Max(0.05f, duration);
+                duration = Mathf.Max(BossSweepMinDuration, duration);
                 while (true)
                 {
                     float t = Mathf.Clamp01((Time.time - begin) / duration);
@@ -90,22 +92,8 @@ namespace InGame.Battle.Hazard
         #endregion
 
         #region Private
-        //지금 카메라에 보이는 월드 영역(게임 평면 z = 0 기준). 게임 카메라는 원근이라 거리와 화각으로 잰다. 카메라가 없으면 결투장 크기 기본값
-        private static Rect GetViewRect()
-        {
-            var camera = Camera.main;
-            if (camera == null) return BossHiResFallbackView;
-            Vector3 position = camera.transform.position;
-            float height;
-            if (camera.orthographic) height = camera.orthographicSize * 2f;
-            else
-            {
-                float distance = Mathf.Max(0.1f, Mathf.Abs(position.z));
-                height = 2f * distance * Mathf.Tan(camera.fieldOfView * 0.5f * Mathf.Deg2Rad);
-            }
-            float width = height * camera.aspect;
-            return new Rect(position.x - width * 0.5f, position.y - height * 0.5f, width, height);
-        }
+        //지금 카메라에 보이는 월드 영역. 카메라가 없으면 결투장 크기 기본값
+        private static Rect GetViewRect() => CameraDirector.TryGetViewRect(Camera.main, out var view) ? view : BossHiResFallbackView;
         #endregion
     }
 }

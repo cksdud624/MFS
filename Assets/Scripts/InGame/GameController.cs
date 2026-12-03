@@ -11,6 +11,7 @@ using InGame.Fx;
 using InGame.Object;
 using InGame.World;
 using UnityEngine;
+using static Common.AssetKeys;
 using static Common.GameDefine;
 
 namespace InGame
@@ -33,6 +34,10 @@ namespace InGame
         private BossBattleController _bossBattle;
         //보스나 플레이어가 쓰러져서 다시 하기(R)를 받을 수 있는지
         private bool _canRestart;
+        //레이어 프리팹 사전. 띄운 이펙트 조명을 씬이 내려갈 때 거둔다
+        private SpriteLayerLibrary _spriteLayers;
+        //전투 화면 판 프리팹을 읽었는지. 읽었으면 씬이 내려갈 때 놓는다
+        private bool _isBattleStageViewLoaded;
         #endregion
 
         #region Init
@@ -89,8 +94,13 @@ namespace InGame
             if (Global.Instance != null)
             {
                 //레이어 사전이 Fx 폴더의 프리팹을 들고 있으므로 Fx 에셋을 놓기 전에 거둔다
-                SpriteLayerLoader.Release();
+                _spriteLayers?.Dispose();
+                _inGameContext?.Battle.SetFx(null, null);
+#if UNITY_EDITOR
+                BattleToolLink.SetBattle(null);
+#endif
                 FxPlayerLoader.Release(Global.Instance.AssetManager);
+                if (_isBattleStageViewLoaded) Global.Instance.AssetManager.ReleaseAsset<GameObject>(LoadTarget.UI, UIBattleStageView);
                 Global.Instance.AssetManager.ReleaseAsset(AssetPathCombatTuning);
             }
         }
@@ -150,21 +160,45 @@ namespace InGame
 
         /// <summary>
         /// 전투의 요청(BattleContext)을 받아서 그리고 트는 쪽을 만든다. 이 오브젝트의 자식으로 두어서 씬과 같이 내려간다.
-        /// 연출 재생기도 여기서 만든다. 오브젝트의 FxBridge가 Init에서 재생기를 찾으므로 플레이어와 보스보다 먼저 만든다
+        /// 연출 재생기와 레이어 프리팹 사전도 여기서 만들어 전투에 넣는다.
+        /// 오브젝트의 FxBridge와 SpriteLayerFollower가 Init에서 전투의 것을 받아 가므로 플레이어와 보스보다 먼저 만든다
         /// </summary>
         private async UniTask CreateBattleViews(AssetManager assets, TableManager tableManager)
         {
             var battle = _inGameContext.Battle;
-            await FxPlayerLoader.Create(assets, tableManager);
-            //레이어 프리팹: 오브젝트의 SpriteLayerFollower가 본체 그림으로 찾으므로 플레이어와 보스보다 먼저 읽는다 (2026/12/02 킷 레이어 프리팹 · 프로그래머 확인 전)
-            await SpriteLayerLoader.Load(assets);
+            var fx = await FxPlayerLoader.Create(assets, tableManager);
+            _spriteLayers = new SpriteLayerLibrary();
+            await _spriteLayers.Init(assets);
+            battle.SetFx(fx, _spriteLayers);
+#if UNITY_EDITOR
+            //작업 도구는 전투보다 먼저 켜져 있어서 지금 전투를 이 통로로 들여다본다
+            BattleToolLink.SetBattle(battle);
+#endif
             //전투 빠르기(Time.timeScale)를 쥐고 있어서 가장 먼저 만든다
             CreateChild<BattleFeel>("BattleFeel").Init(battle);
             CreateChild<BattleSfx>("BattleSfx").Init(battle);
             //화면 판이 떠 있으면 예고와 글자, 박 점을 그 판이 그린다. BattleCues와 BattleHud가 그것을 보고 자기 그림을 건너뛰므로 판을 먼저 만든다
-            await CreateChild<BattleStageView>("BattleStageView").Init(battle, assets);
+            var stageView = await CreateBattleStageView(assets);
+            if (stageView != null) stageView.Init(battle);
             CreateChild<BattleCues>("BattleCues").Init(battle);
             CreateChild<BattleHud>("BattleHud").Init(battle);
+        }
+
+        /// <summary>전투 화면 판 프리팹을 받아 이 오브젝트 아래에 띄운다. 프리팹이 없어도 전투는 돌아야 하므로 에러만 남기고 null을 돌려준다</summary>
+        private async UniTask<BattleStageView> CreateBattleStageView(AssetManager assets)
+        {
+            var prefab = await assets.LoadAssetAsync<GameObject>(LoadTarget.UI, UIBattleStageView);
+            if (prefab == null)
+            {
+                Debug.LogError($"{UIBattleStageView} is missing. Build it with the editor menu UI > Build All UI.");
+                return null;
+            }
+            _isBattleStageViewLoaded = true;
+
+            if (Instantiate(prefab, transform).TryGetComponent(out BattleStageView view)) return view;
+
+            Debug.LogError($"{UIBattleStageView} has no {nameof(BattleStageView)}.");
+            return null;
         }
 
         private T CreateChild<T>(string childName) where T : MonoBehaviour

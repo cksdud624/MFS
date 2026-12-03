@@ -10,7 +10,7 @@ namespace InGame.Component
     /// mori-kit 연출을 메인 전투에 잇는다. 오브젝트마다 하나씩 붙어 ObjectContext의 사건(맞힘 · 카운터 성공 · 크래시 · 월 바운스)을 보고
     /// 킷에서 만든 연출 카드(FxPlayer)를 틀고 타격감 · 소리 · 화면 이펙트를 전투(ObjectContext.Battle)에 요청한다.
     /// 카드는 표(FxCard, FxTrack, FxTrackParam)에서 읽는다. 작업 도구가 Play 중에 고친 카드는 메모리의 카드에 바로 들어가므로 그대로 보인다.
-    /// 재생기와 그 에셋(프리팹, 그림 트랙, 셰이더)은 GameController가 FxPlayerLoader로 미리 만들어 둔다
+    /// 재생기와 그 에셋(프리팹, 그림 트랙, 셰이더)은 GameController가 FxPlayerLoader로 미리 만들어 BattleContext.Fx에 넣어 둔다
     /// </summary>
     public class FxBridge : MonoBehaviour
     {
@@ -29,8 +29,8 @@ namespace InGame.Component
         {
             _objectContext = objectContext;
             if (_objectContext.Battle.TryGetFighter(_objectContext, out var fighter)) _owner = fighter.Id;
-            //재생기는 GameController가 오브젝트보다 먼저 만들어 둔다 (FxPlayerLoader)
-            var player = FxPlayer.Main;
+            //재생기는 GameController가 오브젝트보다 먼저 만들어 전투에 넣어 둔다
+            var player = _objectContext.Battle.Fx;
             if (player != null) player.Follow[_owner] = transform;
 
             _objectContext.OnAttackLanded += OnAttackLanded;
@@ -77,7 +77,7 @@ namespace InGame.Component
             _objectContext.OnAirJump -= OnAirJump;
             _objectContext.OnGroundedChanged -= OnGroundedChanged;
             _objectContext.OnFxCardPlay -= Play;
-            var player = FxPlayer.Main;
+            var player = _objectContext.Battle.Fx;
             if (player != null) player.Follow.Remove(_owner);
         }
         #endregion
@@ -250,7 +250,7 @@ namespace InGame.Component
         //CounterRules의 크래시 · 튕김처럼 이 오브젝트의 이벤트 밖에서 정해지는 연출은 ObjectContext.PlayFxCard로 들어온다
         private void Play(string key, ObjectContext target, Vector2 hitPoint)
         {
-            var player = FxPlayer.Main;
+            var player = _objectContext.Battle.Fx;
             if (player == null || FxCards.Get(key) == null) return;
 
             float toCard = 1f / FxUnitScale;

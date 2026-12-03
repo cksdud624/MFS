@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using InGame.Battle.Beat;
 using InGame.Battle.Hazard;
+using InGame.Fx;
 using UnityEngine;
 using static Common.GameDefine;
 
@@ -34,6 +35,20 @@ namespace InGame.Context
         #region Phrase
         //지금 도는 결투자 리듬 프레이즈 (머리 위 박 막대). 한 번에 하나만 돈다
         public BossPhraseState Phrase { get; } = new();
+        #endregion
+
+        #region Fx
+        //연출 재생기. GameController가 오브젝트를 만들기 전에 넣고, 오브젝트의 FxBridge와 BattleFeel이 쓴다. 넣기 전에는 null이라 연출 없이 돈다
+        public FxPlayer Fx { get; private set; }
+        //레이어 프리팹 사전. 본체 그림을 따라 레이어를 띄우는 SpriteLayerFollower가 쓴다
+        public SpriteLayerLibrary SpriteLayers { get; private set; }
+
+        /// <summary>전투가 쓸 연출 재생기와 레이어 프리팹 사전을 넣는다. 씬이 내려갈 때 null로 비운다</summary>
+        public void SetFx(FxPlayer fx, SpriteLayerLibrary spriteLayers)
+        {
+            Fx = fx;
+            SpriteLayers = spriteLayers;
+        }
         #endregion
 
         #region Fighter

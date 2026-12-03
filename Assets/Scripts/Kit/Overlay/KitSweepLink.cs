@@ -11,7 +11,7 @@ using static Common.GameDefine;
 namespace Kit.Overlay
 {
     /// <summary>
-    /// 압축 패턴 그림 ↔ 킷 작업실 (2026/11/30). 결투자 이동 그림도 다른 도트 그림과 같은 시스템(도트 편집기, ArtLib)으로 그리고, 게임에 들어가는 곳만 다르다.
+    /// 압축 패턴 그림 ↔ 킷 작업실. 결투자 이동 그림도 다른 도트 그림과 같은 시스템(도트 편집기, ArtLib)으로 그리고, 게임에 들어가는 곳만 다르다.
     ///  · 작업실이 보이는 동안 메인은 킷 그림(그리는 중인 것)으로 지나간다 (메인 통로 BossCompressSweepSettings.ToolFrames)
     ///  · 작업실의 압축 패턴 줄(미리보기, 지나가는 시간, 커브, 초당 프레임)을 메인 설정과 미리보기에 잇는다 (RealFx.Sweep*)
     /// </summary>
@@ -31,6 +31,8 @@ namespace Kit.Overlay
         private const int SpriteCacheLimit = 256;
         //킷 그림 스프라이트의 Pixels Per Unit
         private const float SweepSpritePpu = 100f;
+        //킷 그림 스프라이트의 기준점 (가운데)
+        private static readonly Vector2 SweepSpritePivot = new(0.5f, 0.5f);
 
         //킷 그림 컷마다 만든 스프라이트
         private static readonly Dictionary<Texture2D, Sprite> Sprites = new();
@@ -64,7 +66,7 @@ namespace Kit.Overlay
                 Look(front).Curve = BossCompressSweepSettings.PresetCurve(Eases[i]);
                 Save();
             };
-            //화면 연출: 작업실이 보이는 동안 게임은 그리는 중인 cut- 그림을 쓰고, 작업실 ‘이 그림’ 탭에서 압축 패턴 근경 · 원경을 화면 연출로 정한다 (2026/12/02 화면 연출 이식)
+            //화면 연출: 작업실이 보이는 동안 게임은 그리는 중인 cut- 그림을 쓰고, 작업실 ‘이 그림’ 탭에서 압축 패턴의 근경과 원경을 화면 연출로 정한다
             ScreenCutPlayer.ToolArt = name => KitRoot.Main != null && KitRoot.Main.Visible ? ScreenCutPreview.LiveArtFor(name) : null;
             RealFx.RunGameFor = seconds => DevOverlay.Instance?.RunGameFor(seconds);
             RealFx.GetCompressCut = front => (Look(front).CutArt, Look(front).CutRule);
@@ -104,9 +106,9 @@ namespace Kit.Overlay
             if (kit == null || !kit.Visible) return null;
             bool front = path == SpecCompressFrontImagePath;
             if (!front && path != SpecCompressBackImagePath) return null;
-            //프리팹 레이어가 있으면 본체만 쓰고 레이어는 게임과 같이 따로(이펙트 정렬 레이어 · 자체 조명) 그린다 — 작업실 미리보기 레이어 (2026/12/02 레이어 프리팹 이식)
+            //프리팹 레이어가 있으면 본체만 쓴다. 레이어는 작업실 미리보기 레이어(KitLayerLive)로 게임과 같이 따로(이펙트 정렬 레이어, 자체 조명) 그린다
             string key = BossArtExport.KeyOf(front);
-            var body = KitLayerLive.BodySprites(key, new Vector2(0.5f, 0.5f), SweepSpritePpu);
+            var body = KitLayerLive.BodySprites(key, SweepSpritePivot, SweepSpritePpu);
             var cuts = body != null ? BossArtExport.ExpandedCuts(key, Settings.Fps) : null;
             if (cuts != null && cuts.Length > 0)
             {
@@ -129,7 +131,7 @@ namespace Kit.Overlay
                 if (texture == null) return null;
                 if (!Sprites.TryGetValue(texture, out var sprite) || sprite == null)
                 {
-                    sprite = Sprite.Create(texture, new Rect(0f, 0f, texture.width, texture.height), new Vector2(0.5f, 0.5f), SweepSpritePpu);
+                    sprite = Sprite.Create(texture, new Rect(0f, 0f, texture.width, texture.height), SweepSpritePivot, SweepSpritePpu);
                     sprite.name = $"kit sweep {i:00}";
                     Sprites[texture] = sprite;
                 }

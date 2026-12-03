@@ -79,5 +79,5 @@ Assets/Scripts
 
 ## 6. 아직 남은 정리
 
-- 전투 화면(`Battle/View`)을 UI Toolkit/IMGUI에서 uGUI 프리팹으로 옮긴다.
+- 전투 화면 중 IMGUI로 그리는 것(`BattleHud`, `BattleCues`, `BattleFeel`의 섬광)을 uGUI로 옮긴다. 전투 화면 판(`BattleStageView`)은 uGUI 프리팹으로 옮겼다.
 - 이야기(Story)를 다시 켤 때 보스전 흐름과 잇는다.

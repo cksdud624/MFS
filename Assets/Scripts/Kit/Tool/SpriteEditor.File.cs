@@ -13,6 +13,28 @@ namespace Kit.Tool
     //SpriteEditor의 파일: 프리셋 목록, 열기, PSD 읽기, 저장, 저장 창
     public sealed partial class SpriteEditor
     {
+        #region Types
+        //뒤에서 하는 자동 저장 하나. 자동 저장은 파일 만들기(Psd.Write), 백업, 쓰기를 다른 스레드에서 한다.
+        //메인 스레드에서 저장하면 큰 그림(수십 MB)을 저장하는 동안 화면이 멈춰 다음 획이 끊기거나 튄다.
+        //그림 픽셀은 저장을 시작할 때 복사해 두므로(AddLeaf) 그동안 계속 그려도 섞이지 않고, 그동안 바꾼 것은 다시 바뀜 상태가 되어 다음 자동 저장에 들어간다.
+        //손으로 저장, 파일 바꾸기, 닫기는 뒤 저장이 끝나기를 기다린다
+        private sealed class SaveJob
+        {
+            //저장하는 그림 이름(키)
+            public string Key;
+            //저장할 파일 이름
+            public string Name;
+            //저장할 파일 경로
+            public string Target;
+            //먼저 써 두는 임시 파일 경로
+            public string Tmp;
+            //저장 전에 열고 있던 파일 경로 (이름이 바뀌면 지운다)
+            public string OldPath;
+            //저장할 PSD 내용 (픽셀은 시작할 때 복사해 둔 것이다)
+            public PsdDoc Doc;
+        }
+        #endregion
+
         #region Private - Preset
         /// <summary>흐름 그림 프리셋 설명(파일 목록 툴팁).</summary>
         private static string FlowTip(string k) =>
@@ -126,7 +148,7 @@ namespace Kit.Tool
                 _path = Path.Combine(ArtLib.Dir, k + ".psd");
                 _once = k.StartsWith("hero-attack") || k == "foe-ko" || k == "hero-down" || FlowOnce(k);
                 _fps = 60;
-                //화면 연출은 늘 110F 캔버스(16:9 화면 1920×1080 + 둘레 10%)로 시작한다 (2026/12/02 화면 연출 이식)
+                //화면 연출은 늘 110F 캔버스(16:9 화면 1920×1080 + 둘레 10%)로 시작한다
                 if (IsCutKey(k)) { _wField.SetValueWithoutNotify(CutW); _hField.SetValueWithoutNotify(CutH); _fps = CutFps; }
                 NewDoc();
                 _foot = SharedFoot(k);                 //같은 캐릭터의 다른 그림과 같은 발밑 선으로 시작
@@ -263,7 +285,8 @@ namespace Kit.Tool
         #region Private - Save
         private void TickAutoSave()
         {
-            if (_saveTask != null) return;                 //2026/12/02 : 뒤에서 저장하는 중
+            //뒤에서 저장하는 중이면 끝난 뒤에 다시 본다
+            if (_saveTask != null) return;
             if (!_dirty || _key == null || _readOnly) { _dirtyAt = -1; return; }
             if (_dirtyAt < 0) _dirtyAt = Time.realtimeSinceStartup;
             if (!AutoSave || _drawing || _transform != null || _moving || _selecting || _lassoDraw) { _dirtyAt = Time.realtimeSinceStartup; return; }
@@ -293,13 +316,7 @@ namespace Kit.Tool
 
         private bool Save() => Save(false);
 
-        //2026/12/02 : 뒤에서 저장 — 자동 저장은 파일 만들기(Psd.Write) · 백업 · 쓰기를 다른 스레드에서 한다.
-        //큰 그림(수십 MB)을 저장하는 동안 화면이 멈춰 다음 획이 끊기거나 튀던 문제. 그림 픽셀은 저장을 시작할 때 복사해 두므로(AddLeaf)
-        //그동안 계속 그려도 섞이지 않는다. 그동안 바꾼 것은 다시 바뀜 상태가 되어 다음 자동 저장에 들어간다.
-        //손으로 저장 · 파일 바꾸기 · 닫기는 뒤 저장이 끝나기를 기다린다
-        private sealed class SaveJob { public string Key, Name, Target, Tmp, OldPath; public PsdDoc Doc; }
-
-        /// <summary>뒤에서 저장하는 중이면 끝날 때까지 기다리고 마무리</summary>
+        /// <summary>뒤에서 저장하는 중이면 끝날 때까지 기다리고 마무리한다.</summary>
         private void WaitSave()
         {
             if (_saveTask == null) return;
@@ -307,7 +324,7 @@ namespace Kit.Tool
             PollSave();
         }
 
-        /// <summary>뒤 저장이 끝났으면 마무리 (매 프레임)</summary>
+        /// <summary>뒤 저장이 끝났으면 마무리한다. 매 프레임 부른다.</summary>
         private void PollSave()
         {
             if (_saveTask == null || !_saveTask.IsCompleted) return;
@@ -323,16 +340,16 @@ namespace Kit.Tool
             _lastSaveFailed = true;
             _saveFailAt = Time.realtimeSinceStartup;
             Say("⚠ 자동 저장 실패 — 바뀐 내용은 아직 화면에 있어요(곧 다시 시도): " + error.Message);
-            Debug.LogError("[킷] 그림 자동 저장 실패: " + job.Key + " — " + error);
+            Debug.LogError($"Kit autosave failed: {job.Key}\n{error}");
             RefreshTitle();
         }
 
-        /// <summary>파일을 다 쓴 뒤 (이름이 바뀐 옛 파일 · 겹친 파일 정리, 저장 표시). current = 아직 그 그림을 열고 있는지</summary>
+        /// <summary>파일을 다 쓴 뒤에 이름이 바뀐 옛 파일과 겹친 파일을 정리하고 저장 표시를 고친다. current는 아직 그 그림을 열고 있는지다.</summary>
         private void AfterWrite(string saveKey, string oldPath, string name, string target, bool auto, bool current)
         {
             if (!string.IsNullOrEmpty(oldPath) && !string.Equals(Path.GetFullPath(target), Path.GetFullPath(oldPath), StringComparison.OrdinalIgnoreCase) && File.Exists(oldPath)) { try { File.Delete(oldPath); } catch (Exception de) { Debug.LogWarning("[킷] 옛 이름 파일 지우기 실패: " + de.Message); } }
             if (current) _path = target;
-            //같은 이름(동작)의 다른 파일이 남아 있으면 열 때 옛 파일을 집을 수 있음 → 백업에 남기고 치움
+            //같은 이름(동작)의 다른 파일이 남아 있으면 열 때 옛 파일을 집을 수 있으므로 백업에 남기고 치운다
             int dup = 0;
             foreach (var other in ArtLib.Files().Where(x => x.key == saveKey && !x.sheet && !string.Equals(Path.GetFullPath(x.path), Path.GetFullPath(target), StringComparison.OrdinalIgnoreCase)).ToList())
             {
@@ -355,7 +372,8 @@ namespace Kit.Tool
         private bool Save(bool auto)
         {
             if (_key == null) return false;
-            WaitSave();                                   //2026/12/02 : 뒤 저장이 남아 있으면 먼저 끝낸다
+            //뒤 저장이 남아 있으면 먼저 끝낸다
+            WaitSave();
             if (_readOnly) { if (!auto) Say("시트식 파일은 저장하지 않아요."); return false; }
             //붙여넣기 · 변형 중이면 먼저 확정 — 떠 있는 그림이 저장에서 빠지지 않게
             if (_transform != null) CommitTransform();
@@ -393,7 +411,7 @@ namespace Kit.Tool
                 string oldPath = _path;
                 if (auto)
                 {
-                    //2026/12/02 : 자동 저장은 뒤에서 (파일 만들기 · 백업 · 쓰기). 메인 스레드에서만 읽을 수 있는 설정은 미리 읽어 둔다
+                    //자동 저장은 파일 만들기, 백업, 쓰기를 뒤에서 한다. 메인 스레드에서만 읽을 수 있는 설정은 미리 읽어 둔다
                     _ = KitBackup.Dir; _ = KitBackup.Keep; _ = KitPaths.Root;
                     var job = new SaveJob { Key = _key, Name = name, Target = target, Tmp = tmp, OldPath = oldPath, Doc = doc };
                     _saveJob = job;
@@ -402,7 +420,8 @@ namespace Kit.Tool
                         try
                         {
                             var written = Psd.Write(job.Doc);
-                            KitBackup.Before(job.Target);                 //덮어쓰기 전 자동 백업(프로젝트 밖)
+                            //덮어쓰기 전 자동 백업(프로젝트 밖)
+                            KitBackup.Before(job.Target);
                             if (!string.IsNullOrEmpty(job.OldPath) && job.OldPath != job.Target) KitBackup.Before(job.OldPath);
                             WriteRetry(job.Tmp, job.Target, written);
                             return (Exception)null;

@@ -39,7 +39,7 @@ namespace Kit.Tool
 
         private void SelDown(PointerDownEvent e, Vector2 pf, Vector2Int p)
         {
-            //2026/12/02 : 기본 = 더하기(겹쳐 선택), Alt = 빼기. 끌지 않고 그냥 누르면(꾸밈키 없이) 해제
+            //기본은 더하기(겹쳐 선택)이고 Alt는 빼기다. 꾸밈키 없이 끌지 않고 그냥 누르면 해제한다
             int mode = e.altKey ? 2 : 1;
             _selPlain = !e.altKey && !e.shiftKey;
             if (_tool == Tool.Poly)
@@ -71,7 +71,8 @@ namespace Kit.Tool
             _view.ReleasePointer(e.pointerId);
             if (_tool == Tool.SelRect)
             {
-                if (_selDragFrom == _selDragTo) { if (_selPlain) SetSel(null); _overlay.MarkDirtyRepaint(); return; }        //그냥 누르면 해제(포토샵처럼)
+                //꾸밈키 없이 그냥 누르면 포토샵처럼 해제한다
+                if (_selDragFrom == _selDragTo) { if (_selPlain) SetSel(null); _overlay.MarkDirtyRepaint(); return; }
                 int x0 = Mathf.Clamp(Math.Min(_selDragFrom.x, _selDragTo.x), 0, _canvasW), x1 = Mathf.Clamp(Math.Max(_selDragFrom.x, _selDragTo.x) + 1, 0, _canvasW);
                 int y0 = Mathf.Clamp(Math.Min(_selDragFrom.y, _selDragTo.y), 0, _canvasH), y1 = Mathf.Clamp(Math.Max(_selDragFrom.y, _selDragTo.y) + 1, 0, _canvasH);
                 var m = new bool[_canvasW * _canvasH];

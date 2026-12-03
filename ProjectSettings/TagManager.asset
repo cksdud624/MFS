@@ -66,6 +66,15 @@ TagManager:
   - name: 'BackgroundNear_2 '
     uniqueID: 3924986351
     locked: 0
+  - name: Effect Back
+    uniqueID: 430882717
+    locked: 0
+  - name: Effect Back_1
+    uniqueID: 3531688059
+    locked: 0
+  - name: Effect Back_2
+    uniqueID: 3239597969
+    locked: 0
   - name: Foreground
     uniqueID: 425985727
     locked: 0
@@ -92,6 +101,12 @@ TagManager:
     locked: 0
   - name: Effect
     uniqueID: 4129612385
+    locked: 0
+  - name: Effect_1
+    uniqueID: 2646535963
+    locked: 0
+  - name: Effect_2
+    uniqueID: 2579260705
     locked: 0
   m_RenderingLayers:
   - Default

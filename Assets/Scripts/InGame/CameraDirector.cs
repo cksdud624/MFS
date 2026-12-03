@@ -144,6 +144,22 @@ namespace InGame
         }
 
         /// <summary>
+        /// camera가 지금 게임 평면(z = 0)에서 보는 월드 영역. 연출 중의 배율이 이미 카메라에 들어가 있으므로 그대로 잰다.
+        /// 화면에 붙어 그리는 것(압축 패턴 그림, 화면 연출)이 쓴다. 카메라가 없으면 false
+        /// </summary>
+        public static bool TryGetViewRect(Camera camera, out Rect rect)
+        {
+            rect = default;
+            if (camera == null) return false;
+
+            Vector3 position = camera.transform.position;
+            float distance = Mathf.Max(CameraMinViewDistance, Mathf.Abs(position.z));
+            var halfView = GetHalfView(camera.orthographic, camera.orthographicSize, distance, camera.fieldOfView, camera.aspect, 1f);
+            rect = new Rect(position.x - halfView.x, position.y - halfView.y, halfView.x * 2f, halfView.y * 2f);
+            return true;
+        }
+
+        /// <summary>
         /// 화면이 zone 밖을 보여주지 않게 카메라 가운데를 맞춘다. zone의 옆에 Zone이 있으면 그쪽으로는 막지 않는다.
         /// 화면(halfView의 두 배)이 Zone보다 크면 그 축은 Zone 가운데에 둔다
         /// </summary>

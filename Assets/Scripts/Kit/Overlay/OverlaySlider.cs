@@ -6,7 +6,7 @@ using UnityEngine.UIElements;
 namespace Kit.Overlay
 {
     /// <summary>
-    /// 오버레이 슬라이더 줄 (2026/11/30): 이름, 값, −/+ 버튼(30px), 슬라이더. 값은 get/set으로 대상에 바로 읽고 쓴다
+    /// 오버레이 슬라이더 줄: 이름, 값, −/+ 버튼(30px), 슬라이더. 값은 get/set으로 대상에 바로 읽고 쓴다
     /// </summary>
     public sealed class OverlaySlider : VisualElement
     {

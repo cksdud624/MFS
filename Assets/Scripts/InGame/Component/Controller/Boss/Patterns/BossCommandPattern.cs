@@ -44,7 +44,7 @@ namespace InGame.Component.Controller.Boss.Patterns
                 if (command is BossMapCommand) _usesMap = true;
                 if (command is BossNameCommand) HidesName = true;
                 //리듬 프레이즈는 머리 위에 리듬 막대를 띄우므로 패턴 이름 글자를 띄우지 않는다 (겹치지 않게)
-                //명세서 패턴도 머리 위에 박 막대를 띄운다
+                //결투자 전투 패턴(P1-01 ~ P2-03)도 머리 위에 박 막대를 띄운다
                 if (command is BossPhraseCommand or BossChargeSlashCommand or BossQuadSlashCommand or BossSlideSlashCommand
                     or BossSkyStrikeCommand or BossSpinCounterCommand or BossCounterChargeCommand) HidesName = true;
             }

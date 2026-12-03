@@ -282,7 +282,7 @@ namespace InGame.Component.Controller
 
         /// <summary>그 방향으로 걸어갈 수 있는지 (벽, 낭떠러지)</summary>
         //발판(한쪽 발판) 위 · 얕은 단차(계단 끝)에서는 끝을 낭떠러지로 보지 않고 걸어 내려간다 (발판 · 계단에 갇히지 않게). 깊은 구멍 앞에서만 선다
-        //낙하 기둥 위에 올라서 있으면 높아도 걸어 내려갈 수 있다 (2026/11/28 명세서 2-1: 기둥 위에 갇히지 않게)
+        //낙하 기둥 위에 올라서 있으면 높아도 걸어 내려갈 수 있다 (기둥 위에 갇히지 않게)
         public bool CanMove(float directionX) => !IsWallAhead(directionX)
             && (ObjectContext.IsOnOneWayPlatform || !IsLedgeAhead(directionX) || IsSafeDropAhead(directionX, BossSafeDropHeight)
                 || Battle.IsStandingOnPillar(transform.position));

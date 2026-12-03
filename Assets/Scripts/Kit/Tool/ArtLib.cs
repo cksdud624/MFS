@@ -27,7 +27,7 @@ namespace Kit.Tool
     public static class ArtLib
     {
         #region Types
-        //───────── 결과물 ─────────
+        //결과물
         public sealed class Anim
         {
             public string Key;
@@ -74,10 +74,10 @@ namespace Kit.Tool
         /// <summary>지형 조각: 기둥 = 윗면(Cap) + 몸통(Body, 아래로 반복), 발판 = 왼끝 + 가운데(반복) + 오른끝.</summary>
         public sealed class Slice { public Texture2D Cap, Body, Left, Mid, Right; public float PxPerU = 64; }
 
-        //───────── 파일 살피기 ─────────
+        //파일 살피기
         private sealed class Watch { public DateTime T; public long Size; public bool Dirty = true, Loading; public string Key; }
 
-        //───────── 이름 · 설정 ─────────
+        //이름 · 설정
         private sealed class Spec
         {
             #region Fields
@@ -135,7 +135,7 @@ namespace Kit.Tool
             #endregion
         }
 
-        //───────── 만들기(뒤 스레드: 픽셀만) → 바꿔 끼우기(메인 스레드: 텍스처) ─────────
+        //만들기(뒤 스레드: 픽셀만) → 바꿔 끼우기(메인 스레드: 텍스처)
         private sealed class Px { public byte[] Rgba; public int W, H; }
         #endregion
 
@@ -154,7 +154,7 @@ namespace Kit.Tool
         /// <summary>읽어 둔 애니메이션 전부(편집 중인 것 포함).</summary>
         public static IEnumerable<Anim> AllAnims => Anims.Values.Concat(Live.Values);
 
-        //───────── 편집기 실시간 그림(저장 전에도 결투에 바로 보이게) ─────────
+        //편집기 실시간 그림(저장 전에도 결투에 바로 보이게)
         private static readonly Dictionary<string, Anim> Live = new();
         public static int Count => Anims.Count + (Bg != null ? 1 : 0) + (Pillar != null ? 1 : 0) + (Platform != null ? 1 : 0);
         private static readonly Dictionary<string, Watch> _files = new();
@@ -246,8 +246,8 @@ namespace Kit.Tool
                 var fi = new FileInfo(path);
                 if (!_files.TryGetValue(path, out var w)) { _files[path] = w = new Watch { T = fi.LastWriteTimeUtc, Size = fi.Length }; continue; }   //다음 살피기에서 그대로면 읽음
                 if (fi.LastWriteTimeUtc != w.T || fi.Length != w.Size) { w.T = fi.LastWriteTimeUtc; w.Size = fi.Length; w.Dirty = true; continue; }   //저장 중일 수 있음 — 한 번 더 기다림
-                //2026/12/02 : 편집기가 지금 그리는 그림(실시간 그림이 덮고 있음)은 다시 읽지 않고 미룬다. 자동 저장마다 큰 그림을 다시 읽어
-                //메인 스레드에서 컷마다 텍스처를 새로 만들던 것이 그리는 중에 뚝뚝 끊기게 했다. 편집기를 닫으면(실시간 그림이 빠지면) 그때 읽는다
+                //편집기가 지금 그리는 그림(실시간 그림이 덮고 있음)은 다시 읽지 않고 미룬다. 자동 저장마다 큰 그림을 다시 읽으면
+                //메인 스레드에서 컷마다 텍스처를 새로 만들어서 그리는 중에 뚝뚝 끊긴다. 편집기를 닫으면(실시간 그림이 빠지면) 그때 읽는다
                 if (w.Dirty && !w.Loading && w.Key != null && Live.ContainsKey(w.Key)) continue;
                 if (w.Dirty && !w.Loading) { w.Dirty = false; w.Loading = true; Load(path, w); }
             }

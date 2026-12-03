@@ -5,15 +5,15 @@ using Kit.Core.Art;
 
 namespace Kit.Tool
 {
-    //SpriteEditor의 좌우 반전 (2026/12/02): 반대 방향으로 그린 그림을 돌려놓는다
+    //SpriteEditor의 좌우 반전. 반대 방향으로 그린 그림을 돌려놓는다
     public sealed partial class SpriteEditor
     {
         #region Private - Flip
         /// <summary>
-        /// 좌우 반전. whole = 동작 전체(모든 프레임 × 모든 레이어), 아니면 고른 칸(고른 프레임 × 고른 레이어, 하나도 안 골랐으면 지금 칸).
-        /// 선택 영역이 있으면(고른 칸일 때만) 그 안의 그림만 선택 상자 가운데 기준으로 뒤집고 선택 영역도 같이 뒤집는다.
-        /// 없으면 캔버스 가운데 기준 — 발밑 기준점(가로 가운데)이 그대로라 여러 컷이 같은 자리에 남는다.
-        /// 이어 쓰는 칸(앞 그림 유지)은 같은 그림이라 한 번만 뒤집는다. 잠긴 레이어는 건너뛴다. 한 번의 Ctrl+Z 로 모두 되돌린다
+        /// 좌우로 뒤집는다. whole이면 동작 전체(모든 프레임 × 모든 레이어)이고, 아니면 고른 칸(고른 프레임 × 고른 레이어, 하나도 안 골랐으면 지금 칸)이다.
+        /// 고른 칸을 뒤집을 때 선택 영역이 있으면 그 안의 그림만 선택 상자 가운데 기준으로 뒤집고 선택 영역도 같이 뒤집는다.
+        /// 선택 영역이 없으면 캔버스 가운데 기준이다. 발밑 기준점(가로 가운데)이 그대로라서 여러 컷이 같은 자리에 남는다.
+        /// 이어 쓰는 칸(앞 그림 유지)은 같은 그림이라 한 번만 뒤집고, 잠긴 레이어는 건너뛴다. 한 번의 Ctrl+Z로 모두 되돌린다.
         /// </summary>
         private void FlipH(bool whole)
         {
@@ -34,7 +34,7 @@ namespace Kit.Tool
             }
             if (cels.Count == 0) { Say(locked > 0 ? "잠긴 레이어라 뒤집을 그림이 없어요." : "고른 칸에 그림이 없어요."); return; }
             bool inSel = !whole && _sel != null;
-            //뒤집은 x = mirror − x (캔버스 가운데 또는 선택 상자 가운데)
+            //뒤집은 x는 mirror − x다 (캔버스 가운데 또는 선택 상자 가운데 기준)
             int mirror = inSel ? _selL + _selR - 1 : _canvasW - 1;
             if (_play) { _play = false; Refresh(); }
             PushUndo(Capture(null, cels));
@@ -58,7 +58,7 @@ namespace Kit.Tool
             Say($"좌우 반전 — {what} {cels.Count}컷{(locked > 0 ? $" (잠긴 레이어 {locked}개 뺌)" : "")} · 되돌리기 Ctrl+Z");
         }
 
-        //캔버스 전체를 좌우로: 조각마다 줄을 거꾸로 뒤집어 맞은편 자리에 놓는다 (큰 그림도 빠르게)
+        //캔버스 전체를 좌우로 뒤집는다. 픽셀마다가 아니라 조각마다 줄을 거꾸로 뒤집어 맞은편 자리에 놓으므로 큰 그림도 빠르다
         private TileImage Flipped(TileImage src)
         {
             var dst = new TileImage(_canvasW, _canvasH);
@@ -82,7 +82,7 @@ namespace Kit.Tool
             return dst;
         }
 
-        //선택 영역 안의 그림만 좌우로 (선택 밖은 그대로). 뒤집혀 들어간 자리가 선택 밖이면 그 위에 덮는다 — 띄워 놓고 뒤집기와 같다
+        //선택 영역 안의 그림만 좌우로 뒤집고 선택 밖은 그대로 둔다. 뒤집혀 들어간 자리가 선택 밖이면 그 위에 덮는다. 띄워 놓고 뒤집는 것과 같다
         private TileImage FlippedInSel(TileImage src, int mirror)
         {
             var dst = src.Clone();

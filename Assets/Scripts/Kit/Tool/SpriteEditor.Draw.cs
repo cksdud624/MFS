@@ -17,7 +17,7 @@ namespace Kit.Tool
         private void HandlePointerDown(PointerDownEvent e)
         {
             Root.Focus();
-            //2026/12/02 : Ctrl + Space + 끌기 = 확대 · 축소
+            //Ctrl + Space를 누른 채 끌면 확대하고 축소한다
             if (e.button == 0 && _spaceHeld && (e.ctrlKey || e.commandKey))
             {
                 _zoomDragging = true; _spaceUsed = true;
@@ -63,7 +63,8 @@ namespace Kit.Tool
             _strokeTiles.Clear();
             _drawing = true;
             _view.CapturePointer(e.pointerId);
-            if (_tool == Tool.Pen || _tool == Tool.Eraser) { Stamp(p); Flush(); PenBegin(pf); }      //2026/12/02 : 펜 위치를 촘촘히 받기 시작
+            //펜과 지우개는 이때부터 펜 위치를 촘촘히 받는다
+            if (_tool == Tool.Pen || _tool == Tool.Eraser) { Stamp(p); Flush(); PenBegin(pf); }
             else if (_tool == Tool.Blend) { BlendAt(p); Flush(); }
             else if (_tool == Tool.Fill) { Fill(p); _drawing = false; _view.ReleasePointer(e.pointerId); EndStroke(); }
             _dirty = true;
@@ -86,7 +87,8 @@ namespace Kit.Tool
             if (_poly != null) _overlay.MarkDirtyRepaint();
             if (_drawing && (_tool == Tool.Pen || _tool == Tool.Eraser))
             {
-                PenStrokeTo(_hoverF);   //2026/12/02 : 이 화면 사이 펜이 지난 위치를 모두 이어서 (예전: 마지막 위치와 곧은 줄)
+                //마지막 위치와 곧은 줄로 이으면 빠른 획이 꺾이므로, 이 화면 사이에 펜이 지난 위치를 모두 잇는다
+                PenStrokeTo(_hoverF);
                 _lastPx = p;            //다시 합치기는 Tick 에서 한 화면에 한 번
             }
             else if (_drawing && _tool == Tool.Blend)

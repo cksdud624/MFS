@@ -214,7 +214,7 @@ namespace Kit.Tool
             if (real && on && runActive) SetRealMessage("실제로 해 보기 중 — 실제 플레이 그대로 보여요(되감기는 없어요). 끝나면 다시 멈춰요.");
             else if (real && on)
             {
-                string msg = FxPlayer.Main == null ? "실제 게임 연출 재생기가 아직 없어요 — 전투가 시작되어 캐릭터가 생겨야 만들어져요."
+                string msg = RealFx.GamePlayer == null ? "실제 게임 연출 재생기가 아직 없어요 — 전투가 시작되어 캐릭터가 생겨야 만들어져요."
                     : RealFx.Provider == null ? "작업 오버레이 연결이 없어요(MFS Dev Overlay 가 만들어지지 않음)."
                     : !hasCtx ? "실제 플레이어 · 결투자를 찾지 못했어요(FxBridge 없음)."
                     : _playing() ? "게임 진행 중에는 카드 미리보기를 쉬어요 — 편집기를 누르면 다시 보여요."

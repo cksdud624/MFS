@@ -146,7 +146,7 @@ namespace InGame.Battle.Hazard
                 bool boss = target.Team != Team.Player;
                 if (boss && !FallingPillarHurtsBoss) continue;
                 var result = HitTarget(target, other.bounds.center, center, boss ? FallingPillarCrushBossPower : FallingPillarCrushPower, FallingPillarCrushStagger);
-                //명세서 2-1: 깔리면 기둥 범위보다 조금 더 밀려나고 짧게 굳는다 (플레이어)
+                //깔리면 기둥 범위보다 조금 더 밀려나고 짧게 굳는다 (플레이어)
                 if (!boss && result == DamageResult.Hit)
                 {
                     var pillarSide = _x < other.bounds.center.x ? Direction.Left : Direction.Right;

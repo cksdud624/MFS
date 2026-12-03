@@ -13,7 +13,7 @@ namespace InGame.Battle.Feel
         public const int SR = 44100;
         private static System.Random _random;
 
-        //───────── 효과음 ─────────
+        //효과음
         private static AudioClip _sfxS, _sfxD, _sfxHook, _sfxFinish, _sfxMiss, _sfxTick, _sfxGo, _sfxGate;
 
         public static AudioClip SfxS => _sfxS ?? (_sfxS = Make("sfx-s", 0.12, b =>
@@ -60,7 +60,7 @@ namespace InGame.Battle.Feel
         public static AudioClip SfxGo => _sfxGo ?? (_sfxGo = Make("sfx-go", 0.3, b => { Tone(b, 0, 1500, 0.12, 0.6f, 2, 0.001, 0.1, 1f); Hat(b, 0, 0.5f, 0.05); }, 0.6f));
         public static AudioClip SfxGate => _sfxGate ?? (_sfxGate = Make("sfx-gate", 1.0, b => { Tone(b, 0, 659, 0.25, 0.4f, 3, 0.002, 0.3, 0.5f); Tone(b, S(0.18), 988, 0.4, 0.4f, 3, 0.002, 0.5, 0.5f); }, 0.6f));
 
-        //───────── 결투 드럼(플레이어 동작 = 드럼): 공격 스네어 · 기계 무기 하이햇 · 카운터 킥+크래시 · 대쉬 탐 · 점프 킥 ─────────
+        //결투 드럼(플레이어 동작 = 드럼): 공격 스네어 · 기계 무기 하이햇 · 카운터 킥+크래시 · 대쉬 탐 · 점프 킥
         private static AudioClip _drSnare, _drHat, _drKick, _drCrash, _drTom, _drMute, _atkMagic, _atkMech;
 
         /// <summary>마법 공격(검기): 공기를 가르는 ‘슉’ + 은은한 울림 — 튀지 않게 고음은 낮추고 작게.</summary>
@@ -116,8 +116,9 @@ namespace InGame.Battle.Feel
         private static float N() => (float)((_random ??= new System.Random(20261111)).NextDouble() * 2 - 1);
 
         private static int S(double sec) => (int)(sec * SR);
+        #endregion
 
-        //───────── 악기 ─────────
+        #region Private - Instruments
         private static void Kick(float[] b, int at, float amp, double f0 = 150, double f1 = 45, double sweep = 0.11, double dec = 0.32)
         {
             double ph = 0;

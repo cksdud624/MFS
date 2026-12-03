@@ -11,12 +11,12 @@ using static Common.GameDefine;
 namespace Kit.Tool
 {
     /// <summary>
-    /// 화면 연출 그림(cut-…) → 게임 (2026/12/02 이식, 예전 Copy 의 같은 이름 파일). 작업실 ‘게임에 넣기’ 가 부른다.
-    ///  · 컷마다 본체 그림(‘프리팹’ 레이어를 뺀 것)에서 빈 곳을 잘라 PNG 로 — Art/Sprite/Character/(그림 이름)/(그림 이름)_00.png …
-    ///    기준점은 컷마다 ‘캔버스 정가운데’ 로 맞춘다(잘라도 화면 위치가 그대로)
-    ///  · AddressableAssets/Fx/ScreenCuts/(그림 이름).asset (게임의 InGame.Fx.ScreenCutArt) — 컷 스프라이트 · 컷마다 몇 장(코마) · 캔버스 · 화면 크기
-    ///  · ‘프리팹’ 레이어는 다른 그림과 같은 공통 단계(KitLayerExport)로 레이어 프리팹에
-    /// 빌드에는 PNG · 에셋만 들어간다(PSD 는 안 쓴다)
+    /// 화면 연출 그림(cut-…)을 게임에 넣는다. 작업실 ‘게임에 넣기’가 부른다.
+    /// 컷마다 본체 그림(‘프리팹’ 레이어를 뺀 것)에서 빈 곳을 잘라 Art/Sprite/Character/(그림 이름)/(그림 이름)_00.png …로 쓴다.
+    /// 잘라도 화면 위치가 그대로이도록 기준점은 컷마다 캔버스 정가운데로 맞춘다.
+    /// 게임의 InGame.Fx.ScreenCutArt 에셋(AddressableAssets/Fx/ScreenCuts/(그림 이름).asset)에 컷 스프라이트, 컷마다 몇 장(코마), 캔버스와 화면 크기를 담는다.
+    /// ‘프리팹’ 레이어는 다른 그림과 같은 공통 단계(KitLayerExport)로 레이어 프리팹에 넣는다.
+    /// 빌드에는 PNG와 에셋만 들어가고 PSD는 쓰지 않는다.
     /// </summary>
     public static class ScreenCutExport
     {
@@ -25,15 +25,22 @@ namespace Kit.Tool
         private const float CutPpu = 100f;
         //캔버스(110F)와 화면(100F)의 비율
         private const float CanvasOverFrame = 1.1f;
+        //화면(16:9)의 높이 ÷ 폭
+        private const float FrameHeightOverWidth = 9f / 16f;
+        //컷 PNG를 가져올 때의 최대 텍스처 크기 (4K 캔버스를 줄이지 않는다)
+        private const int CutMaxTextureSize = 4096;
+        //캔버스 그대로인 레이어의 기준점 (가운데)
+        private static readonly Vector2 CenterPivot = new(0.5f, 0.5f);
         #endregion
 
         #region Public
+        /// <summary>그 그림을 컷 PNG, 화면 연출 에셋, 레이어 프리팹으로 내보낸다. 결과를 알리는 글을 돌려준다.</summary>
         public static string Export(string key)
         {
             var split = KitLayerExport.SplitLayers(key, true);
             if (split == null || split.Body.Count == 0) return $"{key}: 그림 파일을 찾지 못했어요(저장했는지 확인해 주세요).";
 
-            //1) 본체 컷 PNG (빈 곳 잘라 냄)
+            //1) 본체 컷 PNG. 빈 곳은 잘라 낸다
             string safe = KitLayerExport.SafeName(key);
             string dir = $"{MainClipExport.SpriteRoot}/{safe}";
             Directory.CreateDirectory(Full(dir));
@@ -45,7 +52,8 @@ namespace Kit.Tool
             for (int c = 0; c < split.Body.Count; c++)
             {
                 var rgba = split.Body[c];
-                Bounds(rgba, split.W, split.H, out int x0, out int y0, out int x1, out int y1);   //위 → 아래 좌표, 끝 제외
+                //위에서 아래로 센 좌표이고, 끝(x1, y1)은 들어가지 않는다
+                Bounds(rgba, split.W, split.H, out int x0, out int y0, out int x1, out int y1);
                 int w = x1 - x0, h = y1 - y0;
                 var crop = new byte[w * h * 4];
                 for (int y = 0; y < h; y++) Buffer.BlockCopy(rgba, ((y0 + y) * split.W + x0) * 4, crop, y * w * 4, w * 4);
@@ -53,7 +61,7 @@ namespace Kit.Tool
                 File.WriteAllBytes(Full(p), KitLayerExport.PngTopDown(crop, w, h));
                 paths.Add(p);
                 cuts.Add(c);
-                //기준점 = 캔버스 정가운데를 잘라 낸 조각 기준으로 (아래 → 위)
+                //기준점은 캔버스 정가운데를 잘라 낸 조각 기준으로 옮긴 것이다 (아래에서 위로 센다)
                 float bottom = split.H - y1;
                 pivots.Add(new Vector2((split.W * 0.5f - x0) / w, (split.H * 0.5f - bottom) / h));
                 fullPx += (long)split.W * split.H; keptPx += (long)w * h;
@@ -68,7 +76,7 @@ namespace Kit.Tool
                 importer.filterMode = FilterMode.Bilinear;
                 importer.mipmapEnabled = false;
                 importer.alphaIsTransparency = true;
-                importer.maxTextureSize = 4096;
+                importer.maxTextureSize = CutMaxTextureSize;
                 importer.textureCompression = TextureImporterCompression.CompressedHQ;
                 var settings = new TextureImporterSettings();
                 importer.ReadTextureSettings(settings);
@@ -90,13 +98,13 @@ namespace Kit.Tool
             art.Cuts = paths.Select(p => AssetDatabase.LoadAssetAtPath<Sprite>(p)).ToArray();
             art.Holds = split.Holds.ToArray();
             art.CanvasW = split.W; art.CanvasH = split.H;
-            art.FrameW = Mathf.RoundToInt(split.W / CanvasOverFrame); art.FrameH = Mathf.RoundToInt(art.FrameW * 9f / 16f);
+            art.FrameW = Mathf.RoundToInt(split.W / CanvasOverFrame); art.FrameH = Mathf.RoundToInt(art.FrameW * FrameHeightOverWidth);
             if (isNew) AssetDatabase.CreateAsset(art, assetPath); else EditorUtility.SetDirty(art);
             AssetDatabase.SaveAssets();
 
-            //3) 프리팹 레이어 (공통 단계) — 레이어는 캔버스 그대로라 기준점 = 가운데
+            //3) 프리팹 레이어(공통 단계). 레이어는 캔버스 그대로라서 기준점이 가운데다
             string layerNote = "";
-            try { layerNote = KitLayerExport.Apply(key, split.Names.Count > 0 ? split : null, paths, cuts, new Vector2(0.5f, 0.5f)); }
+            try { layerNote = KitLayerExport.Apply(key, split.Names.Count > 0 ? split : null, paths, cuts, CenterPivot); }
             catch (Exception e) { layerNote = "레이어 프리팹 실패: " + e.Message; }
 
             int frames = split.Holds.Sum();
@@ -109,7 +117,7 @@ namespace Kit.Tool
         #region Private
         private static string Full(string assetPath) => Path.Combine(Path.GetDirectoryName(Application.dataPath) ?? "", assetPath);
 
-        //그림이 있는 사각형(위 → 아래, 끝 제외). 빈 그림이면 가운데 1×1
+        //그림이 있는 사각형을 찾는다(위에서 아래로 센 좌표, 끝은 들어가지 않는다). 빈 그림이면 가운데 1×1이다
         private static void Bounds(byte[] rgba, int w, int h, out int x0, out int y0, out int x1, out int y1)
         {
             x0 = w; y0 = h; x1 = 0; y1 = 0;

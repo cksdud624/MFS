@@ -36,18 +36,18 @@ R3는 코어(`R3.dll`)를 NuGetForUnity로(`Assets/packages.config`, `Assets/Pac
 | `InGame/Story/Steps/` | 시나리오와 퀘스트가 같이 쓰는 명령 (`DialogueStep`. 어디서 쓰는지에 따라 카메라를 쓸지 정한다) |
 | `InGame/Story/Scenario/Steps/` | 시나리오(연출) 명령 하나당 클래스 하나. `ScenarioStepFactory`에 이름을 등록한다 |
 | `InGame/Story/Quest/Steps/` | 퀘스트(목표, 시나리오 재생, 보스전) 명령 하나당 클래스 하나. `QuestStepFactory`에 이름을 등록한다. 새 명령은 시나리오/퀘스트 모두 `StoryStep`을 상속해서 `Parse`(칸 형식), `Validate`(앞뒤 정합성), `Run`을 구현하고, 시작/종료/목표 명령이면 `Kind`를 다시 정한다. Actor와 Param1~2를 어떻게 쓰는지는 각 클래스 summary에 적는다 |
-| `InGame/UI/` | UI 뷰 (`DialogueView`: 말하는 캐릭터의 머리 위를 따라다니는 말풍선, `ScreenFadeView`, `MarkerView`: 대상이나 지점 위의 아이콘, `QuestView`: 왼쪽 위의 퀘스트 안내, `BossView`: 위쪽 가운데의 보스 체력바). 프리팹은 `Editor/UIPrefabBuilder`의 메뉴(UI > Build All UI)가 코드로 조립해서 `AddressableAssets/UI/`에 저장한다. 레이아웃은 프리팹이 아니라 빌더 코드를 고친다 |
+| `InGame/UI/` | UI 뷰 (`DialogueView`: 말하는 캐릭터의 머리 위를 따라다니는 말풍선, `ScreenFadeView`, `MarkerView`: 대상이나 지점 위의 아이콘, `QuestView`: 왼쪽 위의 퀘스트 안내, `BossView`: 위쪽 가운데의 보스 체력바. 전투 화면 판 `BattleStageView`는 `InGame/Battle/View/`에 있다). 프리팹은 `Editor/UIPrefabBuilder`의 메뉴(UI > Build All UI)가 코드로 조립해서 `AddressableAssets/UI/`에 저장한다. 레이아웃은 프리팹이 아니라 빌더 코드를 고친다 |
 | `InGame/Battle/` | 전투 진행. 보스와 관련된 것은 모두 `BossBattleController`가 맡는다: 스테이지(`StartStage`: 세워진 플레이어를 넘겨받아, 플레이어가 선 Zone을 보스 스테이지로 삼고 그 Zone에 보스를 세운다), 시작(`Begin`: `BossFactory`로 Boss 표들에서 그 보스의 `BossDefinition`을 만들고, 보스의 컨트롤러를 `ControllerBossAI`로 붙이거나 바꿔서(`ObjectBase.ReplaceController`) 설계를 넣은 뒤, 보스가 선 Zone을 잠그고 `Engage`를 부른다), 진행(보스 체력바 `BossView`를 띄운다), 끝(보스가 쓰러지면 잠금을 풀고 체력바를 숨긴다). 이야기의 `Boss` 명령도 `StoryContext`를 거쳐 이것을 쓴다 |
 | `InGame/Battle/Beat/` | 박자 시계(`BattleBeat`), 박 맞추기(`BeatSync`), 리듬 프레이즈 상태 |
 | `InGame/Battle/Hazard/` | 보스 패턴이 만드는 위험물과 지형(기둥, 레이저, 유도탄, 솟는 지형, 피아노 건반, 큰 스킬 결정, 압축 패턴 그림). 만들 때 Context를 받아 Init한다 |
 | `InGame/Battle/Feel/` | 타격감(히트스톱, 흔들림, 섬광), 효과음과 합성음, 예고 표식. `GameController`가 만들고 `BattleContext`의 요청 이벤트를 듣는다 |
-| `InGame/Battle/View/` | 전투 화면 정보(체력바, 배너, 불꽃 효과, HUD). 지금은 UI Toolkit과 IMGUI로 그린다(uGUI 프리팹으로 옮길 예정) |
+| `InGame/Battle/View/` | 전투 화면 정보. `BattleStageView`(uGUI 캔버스 하나. 표식 층 `.Marks`, HUD와 글자 `.Hud`)가 예고 표식, 불꽃 효과(`BattleFxField`), 글자 알림, 큰 알림, HP 카드, 콤보, 충전 줄(`BattleCooldownRow`)을 그린다. 선과 원은 코드로 도형을 그리는 그래픽(`UIVectorGraphic`)에, 칸과 글은 프리팹(`AddressableAssets/UI/BattleStageView.prefab`. `UIPrefabBuilder`의 UI > Build Battle Stage View가 만든다)에 있다. `BattleHud`, `BattleCues`는 아직 IMGUI다(uGUI로 옮길 예정) |
 | `InGame/World/` | 맵과 Zone. `ZoneLayout`이 Map/Zone 표로 격자 배치를 만들고 로컬↔월드 좌표를 바꾼다. `ZoneStreamer`가 플레이어 주변 Zone과 시나리오의 무대 Zone만 불러두고(보스전이 벌어지는 Zone은 잠근다), `IZoneLoader`(지금은 `PrefabZoneLoader`)가 Zone 내용물을 불러오고 내린다 |
 | `InGame/CameraDirector.cs` | 게임 카메라를 움직이는 유일한 곳. 평소에는 플레이어를 따라가고, 연출(시나리오 Zoom, 대화 확대) 동안에는 바라볼 곳으로 옮긴다. 화면은 Zone 밖을 보여주지 않는다. 씬 카메라의 처음 화각을 배율 1로 본다 |
 | `Generated/Table/` | **자동 생성 코드. 직접 고치지 않는다** (`Custom/` 폴더의 partial만 손으로 작성) |
 | `Editor/` | 에디터 툴 (`TableUpdater`, `StoryValidatorMenu`, `DefaultSceneSetter`, `UIPrefabBuilder`, `TableBytes`: 생성된 `.bytes`를 Play 없이 읽는다, `TestMenu`: 테스트 설정을 켜고 끄는 상단 메뉴 Test). 네임스페이스 없이 둔다 |
 | `Editor/StoryTool/` | 시나리오 툴 (메뉴 Story > Story Tool, 네임스페이스 `StoryTool`). 아래 "시나리오 툴" 참고 |
-| `InGame/Fx/` | 연출 재생기(`FxPlayer`. 오브젝트마다 붙는 `Component/FxBridge`가 사건을 보고 카드를 튼다)와 연출 카드(`FxCard`: 한 순간에 함께 터지는 이펙트, 그림, 히트스톱, 흔들림 등의 시간표). 카드는 표에서 읽는다(`FxCardTable`, 아래 "연출 카드") |
+| `InGame/Fx/` | 연출 재생기(`FxPlayer`. `FxPlayerLoader`가 만들어 `BattleContext.Fx`에 넣고, 오브젝트마다 붙는 `Component/FxBridge`가 사건을 보고 카드를 튼다)와 연출 카드(`FxCard`: 한 순간에 함께 터지는 이펙트, 그림, 히트스톱, 흔들림 등의 시간표). 카드는 표에서 읽는다(`FxCardTable`, 아래 "연출 카드"). 레이어 프리팹(`SpriteLayerSet`, `SpriteLayerLibrary`)과 화면 연출(`ScreenCutPlayer`, `ScreenCutArt`, `ScreenCutRule`)도 여기 있다(아래 "레이어 프리팹과 화면 연출") |
 | `Kit/` | 에디터 전용 작업 도구 "킷" (네임스페이스 `Kit.*`, 파일 전체가 `#if UNITY_EDITOR`). `Kit/Tool`: 작업실, 도트 편집기, 연출 탭. `Kit/Overlay`: 게임 화면 위 작업 오버레이(패턴 실행, 판정 보기, 수치 조절). `Kit/Core/Art`: PSD와 시트 읽기. 게임 코드(`InGame`, `Common`)는 `Kit`을 쓰지 않는다(`Editor/KitTool/MainKitRefCheck`가 확인한다) |
 | `Editor/KitTool/` | 킷 메뉴와 가져오기 설정 (네임스페이스 `KitTool`) |
 
@@ -135,7 +135,8 @@ R3는 코어(`R3.dll`)를 NuGetForUnity로(`Assets/packages.config`, `Assets/Pac
     지금 Main은 이야기를 돌리지 않으므로 타이틀을 건너뛰는 것만 의미가 있다.
 - 판정 범위 같은 시각 디버그는 `OnDrawGizmos`를 `#if UNITY_EDITOR`로 감싸서 쓴다.
   패턴과 위험물이 Physics2D로 직접 맞히는 판정(겹침 상자, 원)은 맞히기 직전에 `HitShapeLog.Box`/`Circle`로 남긴다. 작업 오버레이의 판정 보기가 그린다(에디터에서만 컴파일된다).
-- 작업 도구가 전투를 들여다보거나 멈출 때는 `InGame/Battle/BattleToolLink`(전투 화면을 텍스처로, 전투 UI 숨기기, 빠르기 배율)를 거친다. 아무도 값을 넣지 않으면 평소와 같다.
+- 작업 도구가 전투를 들여다보거나 멈출 때는 `InGame/Battle/BattleToolLink`(전투 화면을 텍스처로, 전투 UI 숨기기, 빠르기 배율, 지금 전투 `Battle`)를 거친다. 아무도 값을 넣지 않으면 평소와 같다.
+  게임 코드는 연출 재생기와 레이어 프리팹 사전을 static으로 찾지 않고 자기 Context(`BattleContext.Fx`, `SpriteLayers`)로 받는다. 도구만 `BattleToolLink.Battle`(에디터 전용)로 지금 전투의 것을 본다.
 - 입력은 새 Input System만 쓴다. `UnityEngine.Input`(구 입력)은 쓰지 않는다.
 
 ## 테이블 (데이터)
@@ -204,6 +205,9 @@ R3는 코어(`R3.dll`)를 NuGetForUnity로(`Assets/packages.config`, `Assets/Pac
   빠르게 뛰어올라 천천히 내려온다. 공중 점프는 누른 쪽으로 밀어주면서 뛴다(`RequestAirJump`).
 - **대시:** `DashDistance`를 `DashDuration`에 간다. 물리 스텝 단위로만 움직이므로 시간을 스텝 수로 바꾸고 그 스텝 수에 거리를 맞춘다.
   **대시하는 동안에는 맞지 않는다.** 끝나면 속도를 조금만 남기고, 공중이면 잠깐 떠 있는다. 스택은 `DashMaxStack`개이고 하나가 차는 데 `DashChargeInterval`초다.
+- **카운터 대시 캔슬 (플레이어만):** 카운터로 제자리에 묶인 동안 대시를 누르면 카운터를 접고 대시로 나간다(이미 쓴 카운터 충전은 돌려주지 않는다).
+  반격은 처음 치는 순간까지는 끊을 수 없고, 그 뒤 후딜(`ObjectContext.IsCounterAttackRecovering`. `ActionState`가 정한다)부터 대시로 끊을 수 있다. 끊으면 반격 중의 무적도 같이 풀린다.
+  결투자는 카운터로 묶인 동안과 반격 중에 대시를 받지 않는다(`ObjectStateController.OnDash`).
 - 연출의 `Move`는 도착하면 가던 속도를 바로 지운다(`PhysicsController.StopHorizontal`). 감속하는 동안 정한 자리를 지나치지 않게 한다.
 
 ### 보스전 (Boss)
@@ -282,6 +286,7 @@ mori-kit의 결투(Duel)를 옮기는 중이다. **큰 상태는 FSM, 패턴은 
 - **압축 패턴 그림:** 압축 패턴(162)에서 결투자가 옮겨 갈 때 고화질 그림(`Assets/AddressableAssets/Boss/HiRes/CompressFront`, `CompressBack`)이 화면을 가로지르고(`BossHiResSweep`), 그동안 몸은 숨겨 도착 구석에 둔다.
   위치, 크기, 밝기, 속도, 사이클마다 근경/원경은 설정 에셋 `BossCompressSweepSettings`(`Assets/AddressableAssets/Setting/CompressSweepSettings.asset`. `BossBattleController`가 읽어 건다)에서 고친다. 그림이 없으면 몸을 키우고 줄이며 날아간다.
   이 패턴 동안 결투자는 맞지 않고 지형을 통과한다. `Boss/HiRes/` 아래 그림은 `Editor/BossHiResTextureImport`가 큰 크기 그대로 가져온다.
+  근경/원경마다 설정의 `CutArt`, `CutRule`을 둘 다 적으면 고화질 그림 대신 화면 연출(아래 "화면 연출")로 재생한다(`BossScreenCutSweep`). 하나라도 못 읽으면 고화질 그림으로 간다.
 - **옮긴 것:** 거리 재기와 패턴 고르기, 패턴(베기, 2연격, 3연격, 바닥 쓸기, 돌진, 카운터 자세, 물러나 돌진, 다가가기. 1004 결투자), 예고, 페이즈 전환(무적과 멈춤).
 - **mori-kit에서 옮길 것:** 연타에 받아치기(밀쳐내기 `6`), 경직이 풀린 뒤의 회피(대시 커맨드), 페이즈마다 빨라지기와 공격력 오르기, 곧 나갈 공격 범위 미리 보기(`SetAttackPreview`),
   에너지탄, 내려찍기, 맵 패턴(미사일, 낙뢰, 레이저, 장벽), 넉백과 월 바운스, 카운터 크래시, 빈틈 찌르기와 습관 읽기, 구석 탈출, 페이즈 전환 때의 플레이어 회복.
@@ -304,6 +309,23 @@ mori-kit의 결투(Duel)를 옮기는 중이다. **큰 상태는 FSM, 패턴은 
 - 게임은 연출 재생기를 처음 만들 때 표의 카드를 올린다(`FxBridge` → `FxCardTable.Load`).
 - 그림 트랙과 메인 클립의 스프라이트는 `Assets/Art/Sprite/Character/(그림 이름)/`에 있다. 킷의 원본 PSD와 작업 데이터는 `Assets/.Kit`(에셋으로 가져오지 않는다)에 있다.
 - 캐릭터 그림은 스프라이트 아틀라스로 묶는다: `Assets/Art/Sprite/Character.spriteatlasv2`(Character 폴더 전체. 킷이 새 그림을 내보내면 저절로 들어간다), `Rika.spriteatlasv2`(Rika 시트 4장. 1002, 1003과 1004의 임시 클립). 도트라 Point 필터, 무압축, 회전 없음이다.
+
+### 레이어 프리팹과 화면 연출 (SpriteLayerSet, ScreenCut)
+
+둘 다 킷 작업실이 그림에서 만들어 `Assets/AddressableAssets/Fx/` 아래에 내보내고(`Kit/Tool/KitLayerExport`, `ScreenCutExport`), 게임은 표 없이 그 에셋을 읽는다.
+
+- **레이어 프리팹:** 작업실 그림에서 '프리팹'을 켠 레이어는 본체 클립에서 빠지고 `Fx/Layers/(그림 이름).prefab`(`SpriteLayerSet`)으로 따로 들어간다.
+  레이어마다 머티리얼(조명을 받을지), 게임오브젝트 레이어(볼륨을 받을지), 그릴 정렬 레이어를 프리팹에서 고른다.
+  게임은 `GameController`가 오브젝트를 만들기 전에 폴더째 읽어 '본체 그림 → 레이어 그림' 사전(`SpriteLayerLibrary`)을 만들고 `BattleContext.SpriteLayers`에 넣는다.
+  캐릭터(`ObjectBase`), 압축 패턴 그림(`BossHiResSweep`), 화면 연출(`ScreenCutPlayer`)에 붙는 `SpriteLayerFollower`가 프레임 끝마다 본체가 보여주는 그림으로 레이어를 찾아 띄운다.
+  본체 그림만 보고 고르므로 동작이 끊기거나 좌우, 크기, 재생 속도가 바뀌어도 어긋나지 않는다.
+- **화면 연출:** 그림(`ScreenCutArt`, `Fx/ScreenCuts/(이름).asset`)과 규칙(`ScreenCutRule`, `Fx/ScreenCuts/Rules/(이름).asset`)을 따로 두고 끼워 쓴다.
+  보이지 않는 운반체가 경로를 따라 움직이다 카메라 화면에 들어오는 순간 그림을 화면 전체에 한 번 재생한다(`ScreenCutPlayer`). 규칙이 방향 뒤집기, 흐르기, 그릴 정렬 레이어, 초당 장 수, 끝내 못 봤을 때를 정한다.
+  지금은 압축 패턴만 쓴다(위 "압축 패턴 그림").
+- **이펙트 정렬 레이어:** `GameDefine.SortingLayerEffects`의 여섯이다. `Effect Back`, `_1`, `_2`는 BackgroundNear_2와 Foreground 사이에, `Effect`, `_1`, `_2`는 맨 뒤(맨 앞에 그림)에 있다.
+  새로 만든 다섯은 씬의 전역 조명(Main의 Global Light 2D)과 Zone 조명의 대상에서 빠져 있고, 처음 쓰일 때 띄우는 `Fx/OwnLight.prefab`과 레이어 프리팹 안의 조명만 받는다.
+  `Effect`(`SortingLayerEffectShared`)는 원래 공격 이펙트 프리팹이 쓰던 레이어라서 전역 조명을 그대로 받고 OwnLight는 비추지 않는다.
+  새 조명을 씬이나 Zone에 둘 때 이 다섯을 대상에 넣지 않는다. OwnLight는 킷이 레이어 프리팹을 내보낼 때 만들고 대상 레이어를 맞춘다(밝기와 색은 프리팹에서 고친다).
 
 ### 상태 효과 (StatusEffect, StatusModifier)
 

@@ -5,7 +5,7 @@ using static Common.GameDefine;
 namespace InGame.Component.Controller.Boss.Planning
 {
     /// <summary>
-    /// 결투자 마디 (2026/11/28 패턴 구조 정리: 예측할 수 있고 테마가 묶인 흐름). 확률 작전(BossTacticPlanner)을 대신한다.
+    /// 결투자 마디 (예측할 수 있고 테마가 묶인 흐름). 확률 작전(BossTacticPlanner)을 대신한다.
     ///  · 페이즈마다 테마가 있고 그 페이즈의 묶음(BossPhaseGrandPatterns · BossPhaseMapPatterns)만 쓴다
     ///  · 한 마디 = 거대 패턴 → 맵 패턴 → 거대 패턴 → 짧은 쉼(BossBarRestSeconds). 이것을 되풀이한다
     ///  · 거대 패턴은 묶음 안에서 상황을 보고 고른다 (카운터를 헛씀 = 함정 · 공중 = 하늘 낙하 · 구석 = 몰아붙이기 · 멀다 = 돌격 · 붙었다 = 검무). 바로 앞 거대 패턴은 되도록 빼고
@@ -46,7 +46,7 @@ namespace InGame.Component.Controller.Boss.Planning
             //페이즈에 들어가면 정해진 첫 패턴을 상황, 거리와 상관없이 차례대로 낸다. 다 내면 마디를 처음부터 센다
             if (TryPickOpening(controller, phase, out pattern)) return true;
 
-            //후속 공격 (명세서 P1-05): 정한 패턴이 끝난 뒤 BossFollowUpChance 확률로 회전 베기 후 카운터 어택이 이어진다. 마디 자리는 넘기지 않는다
+            //후속 공격 (P1-05): 정한 패턴이 끝난 뒤 BossFollowUpChance 확률로 회전 베기 후 카운터 어택이 이어진다. 마디 자리는 넘기지 않는다
             if (_picked is BossCommandPattern previous && BossFollowUpSources.Contains(previous.Id) && Random.value < BossFollowUpChance
                 && controller.TryGetPattern(BossFollowUpPatternId, out var followUp) && controller.IsPatternInPhase(followUp, context.Phase))
             {
@@ -160,7 +160,7 @@ namespace InGame.Component.Controller.Boss.Planning
         private static bool TryGet(ControllerBossAI controller, in BossPatternContext context, long id, out BossPattern pattern)
         {
             pattern = null;
-            //압축이 진행 중이거나 남아 있으면 레이저 패턴은 고르지 않는다 (명세서 P2-02 또또또 추가: 겹치면 피할 수 없다)
+            //압축이 진행 중이거나 남아 있으면 레이저 패턴은 고르지 않는다 (P2-02: 겹치면 피할 수 없다)
             if (controller.Battle.IsSqueezed && BossSqueezeBlockedPatterns.Contains(id)) return false;
             if (!controller.TryGetPattern(id, out var commandPattern)) return false;
             if (!controller.IsPatternInPhase(commandPattern, context.Phase) || !commandPattern.CanStart(in context)) return false;

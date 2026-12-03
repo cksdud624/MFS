@@ -5,12 +5,11 @@ using UnityEngine;
 namespace InGame.Fx
 {
     /// <summary>
-    /// 게임에 붙이는 기본 재생기(장면에 하나). 개발킷에서 만든 카드를 그대로 재생한다.
-    ///  1) 이 컴포넌트를 아무 오브젝트에 붙이고 카메라 · 프리팹 · 그림 목록을 채운다.
-    ///  2) 카드는 표에서 FxCards로 올린다 (FxCardTable.Load).
-    ///  3) 코드에서 FxPlayer.Main.Play("hero.slash1", 내위치, 상대위치, 바라보는쪽).
-    /// 히트스톱은 TimeScale 값으로 알려 줄 뿐 Time.timeScale 을 바꾸지 않는다(useTimeScale 를 켜면 바꿈).
-    /// 1U = 유니티 1 단위. 따라가기는 Follow 에 Transform 을 등록(번호 → Transform).
+    /// 연출 카드 재생기. 킷에서 만든 카드를 그대로 재생한다. 씬에 하나 있고 FxPlayerLoader가 만들어 BattleContext.Fx에 넣는다.
+    /// 프리팹, 그림 목록, 셰이더를 채운 뒤 Init하고, 쓰는 쪽은 BattleContext.Fx.Play("hero.slash1", 내 위치, 상대 위치, 보는 쪽)으로 튼다.
+    /// 카드는 표에서 FxCards로 올린다(FxCardTable.Load).
+    /// 히트스톱은 TimeScale 값으로 알려 줄 뿐 Time.timeScale을 바꾸지 않는다(useTimeScale을 켜면 바꾼다).
+    /// 따라가기는 Follow에 번호 → Transform으로 등록한다
     /// </summary>
     public sealed class FxPlayer : MonoBehaviour, IFxHost
     {
@@ -18,15 +17,14 @@ namespace InGame.Fx
         [Serializable] public sealed class Prefab { public string name; public GameObject prefab; }
         [Serializable] public sealed class Clip { public string name; public Sprite[] frames; public float fps = 12; }
 
-        //───────── IFxHost ─────────
+        //재생 중인 연출 하나(IFxHost가 돌려주는 손잡이)
         private sealed class H { public GameObject go; public ParticleSystem[] ps; public SpriteRenderer sr; public Clip clip; public bool sim; public string name; public List<Ghost> ghost; public float nextEmit, lastAge = -1; public Renderer[] rends; public Mesh mesh; public MeshRenderer mr; }
 
-        //───────── 잔상: 따라가는 캐릭터(Follow[번호])의 SpriteRenderer 를 몇 프레임마다 복사해 남김 ─────────
+        //잔상 한 장. 따라가는 캐릭터(Follow[번호])의 SpriteRenderer를 몇 프레임마다 복사해 남긴다
         private sealed class Ghost { public SpriteRenderer sr; public float born; }
         #endregion
 
         #region Fields
-        public static FxPlayer Main { get; private set; }
         //이펙트 프리팹을 만들거나 풀에서 꺼낸 직후(재생 전)에 (프리팹 이름, 오브젝트)를 알린다. 작업 도구가 조율 값을 입혀 볼 때 쓴다
         public static event Action<string, GameObject> Spawned;
         //섬광을 그리는 동안 감쌀 범위 (작업 도구가 화면 대신 텍스처에 그리게 할 때). null이면 화면에 그린다
@@ -35,7 +33,10 @@ namespace InGame.Fx
         public Camera cam;
         public List<Prefab> prefabs = new();
         public List<Clip> clips = new();
-        public Material addMaterial;                        //그림 ‘빛’ 섞기. FxPlayerLoader가 Fx/FxSprite 셰이더로 만들어 넣는다
+        //그림 '빛' 섞기. FxPlayerLoader가 Fx/FxSprite 셰이더로 만들어 넣는다
+        public Material addMaterial;
+        //침식 셰이더. FxPlayerLoader가 넣는다. 없으면 침식 머티리얼을 만들지 않는다
+        public Shader erodeShader;
         public int sortingOrder = 100;
         public bool useTimeScale;
         public float shakeScale = 1;
@@ -56,18 +57,21 @@ namespace InGame.Fx
         private readonly Dictionary<string, Stack<GameObject>> _pool = new();
         #endregion
 
-        #region LifeCycle
-        private void Awake()
+        #region Init
+        /// <summary>프리팹, 그림, 셰이더를 다 넣은 뒤에 부른다. 그 전에는 재생하지 않는다</summary>
+        public void Init()
         {
-            Main = this;
             FxNoise.Ensure();
             Director = new FxDirector(this);
         }
+        #endregion
 
-        private void OnDestroy() { if (Main == this) Main = null; Director?.StopAll(); }
+        #region LifeCycle
+        private void OnDestroy() => Director?.StopAll();
 
         private void LateUpdate()
         {
+            if (Director == null) return;
             Director.Tick(useTimeScale ? Time.unscaledDeltaTime : Time.deltaTime);
             var s = Director.Screen;
             if (useTimeScale) Time.timeScale = s.timeScale;
@@ -279,7 +283,7 @@ namespace InGame.Fx
         #region Private
         private Material ErodeMat(bool add)
         {
-            if (!_erodeTried) { _erodeTried = true; _erodeAdd = FxMats.Erode(true); _erodeAlpha = FxMats.Erode(false); }
+            if (!_erodeTried) { _erodeTried = true; _erodeAdd = FxMats.Erode(erodeShader, true); _erodeAlpha = FxMats.Erode(erodeShader, false); }
             return add ? _erodeAdd : _erodeAlpha;
         }
 

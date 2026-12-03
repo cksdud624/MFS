@@ -26,8 +26,8 @@ namespace InGame.Component.Controller.Boss.Commands
             cancellationToken.ThrowIfCancellationRequested();
             var arena = boss.Arena;
             if (arena.width <= 1f) return;
-            //2026/11/29 : 결투자 발밑이 아니라 결투장 위에서부터 내려가며 찾은 단단한 땅(한쪽 발판 · 움직이는 덩어리는 지나침).
-            //예전에는 결투자가 가운데 높은 발판 위(또는 공중)에 있으면 그 발판 높이에서 바닥이 솟아 좁혀진 공간이 엉뚱한 높이에 생겼다.
+            //바닥은 결투자 발밑이 아니라 결투장 위에서부터 내려가며 찾은 단단한 땅이다(한쪽 발판 · 움직이는 덩어리는 지나친다).
+            //결투자 발밑에서 찾으면 결투자가 가운데 높은 발판 위(또는 공중)에 있을 때 그 발판 높이에서 바닥이 솟아 좁혀진 공간이 엉뚱한 높이에 생긴다.
             //박힌 낙하 기둥도 지나친다. 기둥 윗면에서 바닥이 솟으면 플레이어가 그 아래로 빠져나간다
             float floorY = BossBeatKit.FindSolidGround(boss, arena.center.x, arena.yMax - 0.5f, true);
             float ceilingY = BossAirMotion.GetCeiling(boss, floorY, arena.center.x);
@@ -45,7 +45,7 @@ namespace InGame.Component.Controller.Boss.Commands
             if (ceilingDrop > 0f) ceilingDrop = Mathf.Max(0f, room - BossSqueezeCeilingRoom);
 
             //좁혀져 있는 동안은 다른 좁히기를 고르지 않는다 (mori-kit). 다 좁혀졌을 때의 바닥 윗면 · 천장 아랫면도 같이 남긴다
-            //(2026/11/29 명세서 P2-02 데미지 기둥이 이 공간 안에서만 나오게 그대로 쓴다)
+            //(P2-02 데미지 기둥이 이 공간 안에서만 나오게 그대로 쓴다)
             if (floorRise > 0f || ceilingDrop > 0f)
                 boss.Battle.SetSqueeze(lowerEnd, floorY + floorRise, ceilingY - ceilingDrop, ceilingDrop > 0f);
             if (floorRise > 0f)

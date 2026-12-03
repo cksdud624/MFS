@@ -50,11 +50,11 @@ namespace Kit.Tool
                 p.BeginPath(); p.MoveTo(new Vector2(0, Mathf.Min(fy, ch - 1))); p.LineTo(new Vector2(cw, Mathf.Min(fy, ch - 1))); p.Stroke();
                 if (_pivotMark)
                 {
-                    //2026/12/02 : 발밑 기준점(발밑 선의 가운데) — 초록 십자 + 작은 원
-                    float cx = cw / 2, cy = Mathf.Min(fy, ch - 1), r = Mathf.Max(6, Mathf.Min(cw, ch) * 0.04f);
+                    //발밑 기준점(발밑 선의 가운데)에 초록 십자와 작은 원을 그린다
+                    float cx = cw / 2, cy = Mathf.Min(fy, ch - 1), r = Mathf.Max(PivotMarkMinRadius, Mathf.Min(cw, ch) * PivotMarkRadiusRatio);
                     p.strokeColor = new Color(0.3f, 0.95f, 0.45f, 0.9f); p.lineWidth = 1.5f;
-                    p.BeginPath(); p.MoveTo(new Vector2(cx - r * 1.6f, cy)); p.LineTo(new Vector2(cx + r * 1.6f, cy)); p.Stroke();
-                    p.BeginPath(); p.MoveTo(new Vector2(cx, cy - r * 1.6f)); p.LineTo(new Vector2(cx, cy + r * 1.6f)); p.Stroke();
+                    p.BeginPath(); p.MoveTo(new Vector2(cx - r * PivotMarkCrossScale, cy)); p.LineTo(new Vector2(cx + r * PivotMarkCrossScale, cy)); p.Stroke();
+                    p.BeginPath(); p.MoveTo(new Vector2(cx, cy - r * PivotMarkCrossScale)); p.LineTo(new Vector2(cx, cy + r * PivotMarkCrossScale)); p.Stroke();
                     p.lineWidth = 2;
                     p.BeginPath(); p.Arc(new Vector2(cx, cy), r, new Angle(0, AngleUnit.Degree), new Angle(360, AngleUnit.Degree)); p.Stroke();
                 }
@@ -62,7 +62,7 @@ namespace Kit.Tool
             else if (_pivotMark)
             {
                 //가운데 기준(이펙트용): 캔버스 정가운데 십자선 + 작은 원
-                float cx = cw / 2, cy = ch / 2, r = Mathf.Max(6, Mathf.Min(cw, ch) * 0.04f);
+                float cx = cw / 2, cy = ch / 2, r = Mathf.Max(PivotMarkMinRadius, Mathf.Min(cw, ch) * PivotMarkRadiusRatio);
                 p.strokeColor = new Color(1f, 0.35f, 0.85f, 0.85f); p.lineWidth = 1.5f;
                 p.BeginPath(); p.MoveTo(new Vector2(cx, 0)); p.LineTo(new Vector2(cx, ch)); p.Stroke();
                 p.BeginPath(); p.MoveTo(new Vector2(0, cy)); p.LineTo(new Vector2(cw, cy)); p.Stroke();
@@ -152,13 +152,13 @@ namespace Kit.Tool
             Layout();
         }
 
-        //2026/12/02 : Ctrl + Space(와콤 펜 아래 버튼 등) + 끌기 = 확대 · 축소. 오른쪽 = 확대, 왼쪽 = 축소, 누른 곳 기준
-        //1배 이상은 도트가 뭉개지지 않게 정수 배, 1배 아래(큰 그림을 줄여 볼 때)는 끊기지 않고 부드럽게
+        //Ctrl + Space(와콤 펜 아래 버튼 등)를 누른 채 끌어 누른 곳 기준으로 확대하고 축소한다. 오른쪽으로 끌면 확대, 왼쪽으로 끌면 축소다.
+        //1배 이상은 도트가 뭉개지지 않게 정수 배로, 1배 아래(큰 그림을 줄여 볼 때)는 끊기지 않고 부드럽게 바꾼다
         private void ZoomDragTo(float x)
         {
             float want = _zoomDragStart * Mathf.Pow(2f, (x - _zoomDragX) / ZoomDragPixels);
-            float z = want >= 1f ? Mathf.Clamp(Mathf.Round(want), 1f, 64f) : Mathf.Clamp(want, ZoomMin, 1f);
-            if (Mathf.Abs(z - _zoom) < 0.0005f) return;
+            float z = want >= 1f ? Mathf.Clamp(Mathf.Round(want), 1f, ZoomMax) : Mathf.Clamp(want, ZoomMin, 1f);
+            if (Mathf.Abs(z - _zoom) < ZoomDragEpsilon) return;
             float old = _zoom;
             var o0 = Origin();
             var rel = (_zoomDragAt - o0) / old;
@@ -186,7 +186,7 @@ namespace Kit.Tool
             {
                 int pf = _frameIndex - 1 - k, nf = _frameIndex + 1 + k;
                 if (_loop && _frames.Count > 2) { pf = (pf + _frames.Count) % _frames.Count; nf %= _frames.Count; }
-                //예전 합성 = stage22c 까지의 모습(원래 색에 빨강 · 초록을 곱하고 0.35 / (k+1)) — 진하기 70% 일 때 똑같음
+                //예전 합성(어니언 방식 3): 원래 색에 빨강 · 초록을 곱하고 0.35 / (k+1). 진하기 70%일 때 예전 모습과 같다
                 bool old = _onionStyle == 3;
                 float a = old ? 0.35f / (k + 1) * _onionAlpha / 70f : _onionAlpha / 100f * (1f - 0.3f * k);
                 Texture2D OnionTex(int f, bool want)
@@ -252,11 +252,11 @@ namespace Kit.Tool
             _gridEl.MarkDirtyRepaint(); _overlay.MarkDirtyRepaint();
         }
 
-        //2026/12/02 : 기준점 표시 켜기 · 끄기
+        //기준점 표시를 켜고 끄고, 고른 것을 기억한다
         private void TogglePivotMark()
         {
             _pivotMark = !_pivotMark;
-            PlayerPrefs.SetInt("mori.editor.pivotMark", _pivotMark ? 1 : 0);
+            PlayerPrefs.SetInt(PrefPivotMark, _pivotMark ? 1 : 0);
             Refresh();
             _overlay.MarkDirtyRepaint();
         }
@@ -305,8 +305,8 @@ namespace Kit.Tool
         }
 
         /// <summary>
-        /// 머리 줄 남는 자리에 맞춰 저장 상태를 긴 문구 → 짧은 문구 → 점만 으로 고른다(파일 칩이 FileChipRoom 은 남게). 긴 문구는 늘 툴팁에.
-        /// 점만 남겨도 파일 칩이 최소 폭도 못 가지면 머리 줄을 두 줄로 접는다 (2026/12/02)
+        /// 머리 줄에 남는 자리에 맞춰 저장 상태를 긴 문구, 짧은 문구, 점만 중에서 고른다(파일 칩에 FileChipRoom은 남긴다). 긴 문구는 늘 툴팁에 둔다.
+        /// 점만 남겨도 파일 칩이 최소 폭을 갖지 못하면 머리 줄을 두 줄로 접는다.
         /// </summary>
         private void FitSaveState()
         {
@@ -320,10 +320,10 @@ namespace Kit.Tool
                 if (c == _saveState || c == _fileChip || c.resolvedStyle.display == DisplayStyle.None || c.resolvedStyle.flexGrow > 0) continue;
                 used += c.resolvedStyle.width + c.resolvedStyle.marginLeft + c.resolvedStyle.marginRight;
             }
-            float stateMargin = _saveState.resolvedStyle.marginLeft + _saveState.resolvedStyle.marginRight + 8f;
+            float stateMargin = _saveState.resolvedStyle.marginLeft + _saveState.resolvedStyle.marginRight + SaveStateSlack;
             float TextW(string s) => _saveState.MeasureTextSize(s, 0, VisualElement.MeasureMode.Undefined, 0, VisualElement.MeasureMode.Undefined).x;
             //점만으로도 칩 최소 폭이 안 나오면 두 줄로 접고 긴 문구를 그대로 보인다
-            bool wrap = total - used - FileChipMinWidth - stateMargin - TextW("●") < 0f;
+            bool wrap = total - used - FileChipMinWidth - stateMargin - TextW(SaveStateDot) < 0f;
             var want = wrap ? Wrap.Wrap : Wrap.NoWrap;
             if (_hdBar.resolvedStyle.flexWrap != want) _hdBar.style.flexWrap = want;
             string pick;
@@ -331,7 +331,7 @@ namespace Kit.Tool
             else
             {
                 float room = total - used - FileChipRoom - stateMargin;
-                pick = TextW(_saveFull) <= room ? _saveFull : TextW(_saveShort) <= room ? _saveShort : "●";
+                pick = TextW(_saveFull) <= room ? _saveFull : TextW(_saveShort) <= room ? _saveShort : SaveStateDot;
             }
             if (_saveState.text != pick) _saveState.text = pick;
         }
@@ -382,7 +382,7 @@ namespace Kit.Tool
                 _visBtn.text = CurRow.Visible ? "보임" : "숨김"; _visBtn.EnableInClassList("ae-btn--on", CurRow.Visible);
                 _lockBtn.EnableInClassList("ae-btn--on", CurRow.Locked);
                 _clipBtn.EnableInClassList("ae-btn--on", CurRow.Clip);
-                //레이어 프리팹 · 그릴 곳 (2026/12/02 레이어 프리팹 이식)
+                //레이어 프리팹과 그릴 곳 단추
                 _prefabBtn.EnableInClassList("ae-btn--on", KitLayerExport.IsPrefabLayer(CurRow.Name));
                 _depthBtn.text = DepthLabel(CurRow.Name);
                 _depthBtn.EnableInClassList("ae-btn--on", KitLayerExport.DepthOf(CurRow.Name) != InGame.Fx.SpriteLayerSet.Depth.Body);

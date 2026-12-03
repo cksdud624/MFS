@@ -18,7 +18,7 @@ namespace InGame.Battle.Hazard
     public class BossMapEvent : MonoBehaviour
     {
         #region Types
-        //Storm : 장벽 · 낮은 레이저 · 낙뢰를 번갈아 내는 통합 맵 패턴 (2026/11/28)
+        //Storm : 장벽 · 낮은 레이저 · 낙뢰를 번갈아 내는 통합 맵 패턴
         public enum Kind { Missiles, Columns, Lasers, Walls, Storm }
         #endregion
 

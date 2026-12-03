@@ -11,7 +11,7 @@ using static Common.GameDefine;
 namespace InGame.Component.Controller.Boss.Commands
 {
     /// <summary>
-    /// 명세서 패턴의 공통 뼈대 (2026/11/28 보스 전투 패턴 명세서 · 리듬 프레이즈의 박 예약 · 판정 엔진을 다시 쓴 것).
+    /// 결투자 전투 패턴(P1-01 ~ P2-03)의 공통 뼈대. 리듬 프레이즈의 박 예약 · 판정 엔진을 다시 쓴 것이다.
     ///  · 박 : 같은 패턴 맨 앞의 Sync 4가 정한 마디 첫 박이 0박이다. "n박"은 0박 + n박 (전투의 박자 BattleContext.Beat 위, 패턴이 바뀌어도 초기화되지 않는다).
     ///         그래서 4 · 8 · 12 · 16박 타격은 늘 마디 첫 박(강박)에 떨어진다
     ///  · 예고 : 머리 위 박 막대(BattleContext.Phrase, 칸 = 1박), 플레이어 둘레 타이밍 고리(BattleContext.SetThreat), 바닥의 범위 예고(BossAreaWarning)
@@ -116,7 +116,7 @@ namespace InGame.Component.Controller.Boss.Commands
             size = new Vector2(reach + back, width);
         }
 
-        /// <summary>8방향 베기 (명세서 P1-02 · P1-03). 몸 가운데에서 angle 쪽으로 돌린 사각형 안의 플레이어를 한 번 친다</summary>
+        /// <summary>8방향 베기 (P1-02 · P1-03). 몸 가운데에서 angle 쪽으로 돌린 사각형 안의 플레이어를 한 번 친다</summary>
         public static DamageResult? SlashDir(ControllerBossAI boss, float angle, float reach, float back, float width, int power, float stagger, bool counterable, Color color)
         {
             SlashShape(boss, angle, reach, back, width, out var center, out var size);
@@ -128,7 +128,7 @@ namespace InGame.Component.Controller.Boss.Commands
         }
 
         /// <summary>
-        /// 결투자가 패턴으로 움직이는 동안 박힌 낙하 기둥을 통과하게 한다 (명세서: 추적 · 돌진이 기둥에 막히거나 갇히지 않게). 치는 순간 · 끝나면 다시 막는다(월 바운스는 그대로)
+        /// 결투자가 패턴으로 움직이는 동안 박힌 낙하 기둥을 통과하게 한다 (추적 · 돌진이 기둥에 막히거나 갇히지 않게). 치는 순간 · 끝나면 다시 막는다(월 바운스는 그대로)
         /// </summary>
         public static void PassThroughPillars(ControllerBossAI boss, bool pass)
         {
@@ -154,7 +154,7 @@ namespace InGame.Component.Controller.Boss.Commands
                 var other = Overlaps[i];
                 if (other == null || !gameContext.TryGetHurtBoxOwner(other, out var target)) continue;
                 if (target == context || target.IsDead || !context.IsHostileTo(target)) continue;
-                //카운터는 치기 직전(SpecCounterAcceptBeats 안)에 누른 것만 받아낸다. 차징 중에 미리 누른 것은 공격에 대한 카운터가 아니다 (2026/11/28 명세서 P1-01)
+                //카운터는 치기 직전(SpecCounterAcceptBeats 안)에 누른 것만 받아낸다. 차징 중에 미리 누른 것은 공격에 대한 카운터가 아니다
                 bool earlyPress = counterable && target.IsCountering && Time.time - target.CounterPressTime > SpecCounterAcceptBeats * BeatSeconds;
                 if ((!counterable || earlyPress) && target.IsCountering) target.SetCountering(false);
                 var side = context.ResolveAttackerSide(center, other.bounds.center);
@@ -187,7 +187,7 @@ namespace InGame.Component.Controller.Boss.Commands
             boss.Battle.RequestHLine(new Vector3(feet.x, feet.y + height * 0.5f, 0f), color, 0.5f, radius, 0.25f, 5f);
             if (player == null || target == null || player.IsDead) return;
             bool inRange = Mathf.Abs(target.position.x - feet.x) <= radius && target.position.y - feet.y <= height && target.position.y >= feet.y - 1f;
-            //차징(1 · 2 · 3박) 중에는 치는 공격이 없다. 그때 미리 누른 카운터는 성공 조건이 아니다: 치기 직전(SpecCounterAcceptBeats 안)에 누른 것만 받아낸다 (2026/11/28 명세서 P1-06)
+            //차징(1 · 2 · 3박) 중에는 치는 공격이 없다. 그때 미리 누른 카운터는 성공 조건이 아니다: 치기 직전(SpecCounterAcceptBeats 안)에 누른 것만 받아낸다
             if (inRange && player.IsCountering && Time.time - player.CounterPressTime > SpecCounterAcceptBeats * BeatSeconds)
                 player.SetCountering(false);
             if (inRange && player.IsCountering)
@@ -200,7 +200,7 @@ namespace InGame.Component.Controller.Boss.Commands
         }
 
         /// <summary>
-        /// 몸 앞뒤 halfReach 안에 박혀 있는 낙하 기둥을 그 자리에서 바로 터뜨린다 (명세서: 슬라이드 · 내려찍기 경로가 기둥에 막히지 않게)
+        /// 몸 앞뒤 halfReach 안에 박혀 있는 낙하 기둥을 그 자리에서 바로 터뜨린다 (슬라이드 · 내려찍기 경로가 기둥에 막히지 않게)
         /// </summary>
         public static void SmashPillars(ControllerBossAI boss, float halfReach)
         {

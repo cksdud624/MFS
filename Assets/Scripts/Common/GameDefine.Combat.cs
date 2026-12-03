@@ -68,7 +68,7 @@ namespace Common
         //착지 감속 (mori-kit 튜닝값). 떨어진 높이(U)가 단계 높이 이상이면, 땅에 닿은 순간 걸음 속도가 감속 비율만큼 줄었다가 회복 시간에 걸쳐 돌아온다.
         //높이 순서대로 1 · 2 · 3단계. 플레이어만 받는다
         public static readonly float[] LandSlowHeights = { 3.281f, 4.688f, 5.625f };
-        //2026/11/28 피드백: 착지 가로 감속을 더 크게 (킷 0.12 · 0.4 · 0.8 → 0.22 · 0.5 · 0.85). 회복 시간은 그대로
+        //감속 비율은 킷(0.12 · 0.4 · 0.8)보다 크게 둬서 높이 떨어진 착지가 더 묵직하게 느껴지게 한다. 회복 시간은 킷과 같다
         public static readonly float[] LandSlowRatios = { 0.22f, 0.5f, 0.85f };
         public static readonly float[] LandSlowDurations = { 0.3f, 0.33f, 0.5f };
         #endregion
@@ -128,6 +128,8 @@ namespace Common
         public const float CounterWaitDuration = 1f;      //mori-kit(카운터 자세 1초)
         //카운터를 누르고 제자리에 묶이는 시간(초). 이 뒤로는 움직일 수 있고, 카운터 자세(받아내기)는 CounterWaitDuration까지 이어진다 (mori-kit Counter Position Lock)
         public const float CounterPositionLock = 0.3f;
+        //판정이 없는 반격이 치는 순간(휘두르는 시간 비율). 이 뒤가 후딜이라 플레이어가 대시로 끊을 수 있다
+        public const float CounterAttackHitTimeRatio = 0.5f;
         //카운터를 누르면 받아내기와 따로, CounterPressStrikeDelay초 뒤 둘레를 한 번 친다 (mori-kit 카운터 공격: 공격하지 않는 상대에게 쓴 카운터 = 데미지만)
         //위력은 종류(마법 · 기계)마다 · 판정 반폭 · 반높이(칸, 몸 가운데 기준 양옆). 위력은 킷 비율(기본 데미지 × 4, 두 종류)에 맞춰 1타(5)의 4배
         public const float CounterPressStrikeDelay = 0.1f;
@@ -137,13 +139,13 @@ namespace Common
         //카운터를 쓴 뒤 다시 쓸 수 있을 때까지(초). 연달아 누를 수 없다 (mori-kit Counter Cooldown)
         public const float CounterCooldown = 1f;
         //mori-kit 결투 규칙: 플레이어는 보통 공격에 맞아도 굳지 않고 잠깐 무적만 된다(이 시간, 초). 굳는 것은 결투자의 반격 · 크래시뿐
-        //2026/11/29 : 0.45 → 0.3. 1박(170BPM 약 0.353초)보다 짧게 둔다. 길면 박마다 오는 공격(낙뢰 등)의 다음 타가 무적에 걸려 맞아도 데미지가 안 들어간다
+        //1박(170BPM 약 0.353초)보다 짧게 둔다. 길면 박마다 오는 공격(낙뢰 등)의 다음 타가 무적에 걸려 맞아도 데미지가 안 들어간다
         //전투 수치 에셋(CombatTuning)에서 읽는다. 작업 오버레이의 수치 조절 창이 플레이 중에 바꾼다 (기본 0.3f)
         public static float PlayerHurtInvincibleTime => CombatTuning.Current.PlayerHurtInvincibleTime;
         //카운터 성공 보상 (mori-kit). 플레이어의 반격에 맞은 쪽은 최소 이만큼(초) 굳고, 받아낼 때 상대가 이 거리(칸) 안이면(근접 카운터) 더 굳는다
         //전투 수치 에셋(CombatTuning)에서 읽는다. 작업 오버레이의 수치 조절 창이 플레이 중에 바꾼다 (기본 2f)
         public static float CounterSuccessStun => CombatTuning.Current.CounterSuccessStun;
-        //2026/11/29 : 2 → 4, 받아낸 순간 플레이어 몸과 상대 몸 가장자리 사이 거리로 잰다 (예전에는 공격 판정 상자 가운데까지 재서 큰 베기는 붙어 있어도 근접이 안 됐다)
+        //근접 카운터 거리는 받아낸 순간 플레이어 몸과 상대 몸 가장자리 사이로 잰다. 공격 판정 상자 가운데까지 재면 큰 베기는 붙어 있어도 근접이 되지 않는다
         //전투 수치 에셋(CombatTuning)에서 읽는다. 작업 오버레이의 수치 조절 창이 플레이 중에 바꾼다 (기본 4f)
         public static float NearCounterDistance => CombatTuning.Current.NearCounterDistance;
         //전투 수치 에셋(CombatTuning)에서 읽는다. 작업 오버레이의 수치 조절 창이 플레이 중에 바꾼다 (기본 2f)
@@ -187,13 +189,13 @@ namespace Common
         //메인 결투장(88칸)이 킷(60칸)보다 약 1.47배 크고 결투자도 1.35배라서, 킷 비율을 지킨 채 배율 · 최소 · 최대를 함께 약 1.4배로 키웠다 (킷: 2 · 2.2 · 6)
         //전투 수치 에셋(CombatTuning)에서 읽는다. 작업 오버레이의 수치 조절 창이 플레이 중에 바꾼다 (기본 2.8f)
         public static float KnockDistanceMultiplier => CombatTuning.Current.KnockDistanceMultiplier;
-        //2026/11/29 : 최소 · 최대 3.1 · 8.4 → 6 · 16. 너무 짧아 벽 · 바닥 · 낮은 지형 · 천장(결투장 높이 약 20칸)에 닿기 전에 멈추던 것.
+        //넉백 최소 · 최대 거리. 짧으면 벽 · 바닥 · 낮은 지형 · 천장(결투장 높이 약 20칸)에 닿기 전에 멈춰서 월 바운스가 나지 않는다.
         //최소는 초근접 카운터도 제대로 날아가게, 최대는 먼 카운터가 홈런처럼 끝없이 나가지 않게 둔다
         //전투 수치 에셋(CombatTuning)에서 읽는다. 작업 오버레이의 수치 조절 창이 플레이 중에 바꾼다 (기본 6f)
         public static float KnockMinDistance => CombatTuning.Current.KnockMinDistance;
         //전투 수치 에셋(CombatTuning)에서 읽는다. 작업 오버레이의 수치 조절 창이 플레이 중에 바꾼다 (기본 16f)
         public static float KnockMaxDistance => CombatTuning.Current.KnockMaxDistance;
-        //2026/11/29 : 위로 뜨는 값 0 · 세로 제한 없음(1). 넉백은 때린 쪽 중심 → 맞은 쪽 중심 직선 그대로 날아가고, 그 직선에서 처음 닿는 실제 지형에서 튕긴다
+        //위로 뜨는 값 0 · 세로 제한 없음(1). 넉백은 때린 쪽 중심 → 맞은 쪽 중심 직선 그대로 날아가고, 그 직선에서 처음 닿는 실제 지형에서 튕긴다
         public const float KnockLift = 0f;
         public const float KnockLiftCap = 1f;
         public const float BounceSpeed = 15.5f;
@@ -204,7 +206,7 @@ namespace Common
         public const float KnockSourceFreshTime = 0.25f;
         //근접 월 바운스 (mori-kit): 넉백을 시작한 자리에서 이 거리 안에서 부딪히면 경직을 더 준다. 넉백 거리를 1.4배 키운 만큼 킷(6)도 1.4배
         //테이블로 차후 관리해야하는 부분
-        //2026/11/29 : 8.4 → 10 (넉백 최대 거리를 16으로 늘린 만큼. 최대의 약 2/3까지 근접)
+        //넉백 최대 거리(16)의 약 2/3까지를 근접으로 본다
         //전투 수치 에셋(CombatTuning)에서 읽는다. 작업 오버레이의 수치 조절 창이 플레이 중에 바꾼다 (기본 10f)
         public static float NearWallBounceDistance => CombatTuning.Current.NearWallBounceDistance;
         public const float NearWallBounceStagger = 2f;

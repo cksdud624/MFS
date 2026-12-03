@@ -9,11 +9,16 @@ namespace Kit.Tool
     //SpriteEditor의 머리 줄 펼침 메뉴, 편집기 위에 뜨는 창, 그림 칸 아래 단추 줄 묶기
     public sealed partial class SpriteEditor
     {
-        #region Private - Menu
-        //펼친 메뉴가 작업실 끝에서 떨어질 거리(px) · 위아래 모두 모자랄 때 줄여도 남길 높이(px)
+        #region Fields
+        //펼친 메뉴가 작업실 끝에서 떨어질 거리(px)
         private const float MenuEdgeMargin = 4f;
+        //위아래 모두 모자라서 메뉴를 줄여도 남길 높이(px)
         private const float MenuMinHeight = 80f;
+        //펼친 메뉴와 메뉴 단추 사이의 틈(px)
+        private const float MenuAnchorGap = 2f;
+        #endregion
 
+        #region Private - Menu
         /// <summary>머리 줄에 펼침 메뉴 단추를 달고, 펼쳐지는 칸을 돌려준다. 칸의 모양은 KitStage.uss(ae-menu-pop)다.</summary>
         private VisualElement Menu(VisualElement bar, string label)
         {
@@ -30,18 +35,18 @@ namespace Kit.Tool
                 if (!open) return;
                 var tb = trigger.worldBound; var rb = Root.worldBound;
                 panel.style.left = tb.xMin - rb.xMin;
-                panel.style.top = tb.yMax - rb.yMin + 2;
+                panel.style.top = tb.yMax - rb.yMin + MenuAnchorGap;
                 panel.style.maxHeight = StyleKeyword.Null;
                 panel.style.display = DisplayStyle.Flex;
                 panel.BringToFront();
-                //아래로 펼치면 작업실 밖으로 잘리는 메뉴(화면 아래쪽 단추 — 레이어 줄의 ‘그릴 곳’ 등)는 위로 펼치고, 그래도 넘치면 화면 안에 맞춘다.
-                //펼친 칸의 크기는 다음 배치 때 정해지므로 그때 한 번 맞춘다 (2026/12/02 이식, 이관 목록 #11)
+                //아래로 펼치면 작업실 밖으로 잘리는 메뉴(레이어 줄의 ‘그릴 곳’처럼 화면 아래쪽 단추)는 위로 펼치고, 그래도 넘치면 화면 안에 맞춘다.
+                //펼친 칸의 크기는 다음 배치 때 정해지므로 그때 한 번 맞춘다
                 panel.RegisterCallback<GeometryChangedEvent>(FitMenu);
                 void FitMenu(GeometryChangedEvent _)
                 {
                     panel.UnregisterCallback<GeometryChangedEvent>(FitMenu);
                     float h = panel.resolvedStyle.height, w = panel.resolvedStyle.width, rh = rb.height, rw = rb.width;
-                    float down = tb.yMax - rb.yMin + 2, up = tb.yMin - rb.yMin - 2;
+                    float down = tb.yMax - rb.yMin + MenuAnchorGap, up = tb.yMin - rb.yMin - MenuAnchorGap;
                     if (down + h > rh - MenuEdgeMargin)
                     {
                         if (up - h >= MenuEdgeMargin) panel.style.top = up - h;

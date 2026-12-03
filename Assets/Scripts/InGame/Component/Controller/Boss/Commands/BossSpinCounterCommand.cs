@@ -44,7 +44,7 @@ namespace InGame.Component.Controller.Boss.Commands
                         step++;
                         if (player != null && target != null && !player.IsDead && InZone(boss, target))
                         {
-                            //회전 베기 판정은 레이저와 같아 카운터할 수 없다 (2026/11/28 명세서 P1-05). 카운터 어택(4박)은 카운터 조건을 채우면 받아칠 수 있다
+                            //회전 베기 판정은 레이저와 같아 카운터할 수 없다. 카운터 어택(4박)은 카운터 조건을 채우면 받아칠 수 있다
                             if (player.IsCountering) player.SetCountering(false);
                             if (!player.IsDashing && !player.IsInvincible)
                             {

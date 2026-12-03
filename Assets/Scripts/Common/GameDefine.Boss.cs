@@ -153,11 +153,11 @@ namespace Common
         #region Boss Pattern Rules (mori-kit)
         //테이블로 차후 관리해야하는 부분
         //보스 1장 패턴 묶음 (BossPattern 표 번호). 콤보로 이어 쓸 때 이 묶음 안에서만 고른다 (mori-kit Set = "보스 1장")
-        //맵 패턴(133 ~ 136)도 구분하지 않고 같이 섞어 쓴다 (2026/11/27 피드백)
+        //맵 패턴(133 ~ 136)도 구분하지 않고 같이 섞어 쓴다
         //112 페이크(베기 예고 → 반박 전에 카운터로 바뀜)는 거의 즉시 바뀌어 대응할 틈이 없어 뺐다
         //결투자 직접 패턴은 재설계한 거대 패턴(201 검무 · 202 돌격 · 203 함정 · 204 몰아붙이기)만 쓴다. 예전 직접 패턴(101 ~ 113, 128 ~ 132)은 표에 남겨 두고 쓰지 않는다
-        //2026/11/28 : 맵 패턴 18개를 서로 맞물리는 조합 5개로 통합했다 (141 지각 변동 · 142 협곡 · 143 탄막 · 145 폭풍 + 127 피아노). 예전 맵 패턴(114 ~ 126, 133 ~ 136)은 표에 남겨 두고 쓰지 않는다
-        //2026/11/28 : 155 제자리 연속 회전 베기 후 카운터 어택(명세서 P1-05)은 삭제했다 (표에는 남겨 두고 쓰지 않는다)
+        //맵 패턴은 서로 맞물리는 조합 5개(141 지각 변동 · 142 협곡 · 143 탄막 · 145 폭풍 + 127 피아노)로 묶어 쓴다. 예전 맵 패턴(114 ~ 126, 133 ~ 136)은 표에 남겨 두고 쓰지 않는다
+        //155 제자리 연속 회전 베기 후 카운터 어택(P1-05)은 쓰지 않는다 (표에는 남겨 둔다)
         public static readonly HashSet<long> BossChapterOnePatterns = new() { 151, 152, 153, 154, 156, 162, 164 };
         //패턴마다 이어 쓰기 좋은 짝 (mori-kit Combo). 짝은 BossComboLinkWeight배 더 잘 뽑힌다. 짝이어도 거리 · 쿨타임 · 단계는 지킨다
         public static readonly Dictionary<long, long[]> BossComboLinks = new()
@@ -200,17 +200,17 @@ namespace Common
             130, 131, 132,
             101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 128, 129,
             114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 133, 134, 135, 136,
-            //2026/11/28 리듬 프레이즈로 바꾸며 쉬게 한 거대 패턴 · 맵 패턴
+            //리듬 프레이즈가 자리를 맡아 쉬는 거대 패턴 · 맵 패턴
             201, 202, 203, 204, 205, 142, 143, 127,
-            //2026/11/28 명세서 패턴으로 바꾸며 쉬게 한 리듬 프레이즈 · 맵 패턴, 그리고 후속 공격(마디가 직접 고른다)
+            //전투 패턴(151 ~ 164)이 자리를 맡아 쉬는 리듬 프레이즈 · 맵 패턴, 그리고 후속 공격(마디가 직접 고른다)
             211, 212, 213, 214, 215, 216, 217, 218, 141, 145, 155,
-            //2026/11/30 큰 스킬(오버드라이브, 적용 미정). 스스로 고르지 않고 테스트 키 목록에서도 뺀다
+            //큰 스킬(오버드라이브). 아직 전투에 넣지 않아서 스스로 고르지 않고 테스트 키 목록에서도 뺀다
             301,
         };
         //맵을 좁혀 둔 동안(대지 · 천장 좁히기) 다음 패턴은 반드시 이 기둥 패턴 중에서 고른다 (좁힌 공간을 기둥으로 몰아붙인다).
         //117 바닥 찌르기 · 118 움직이는 데미지 기둥 · 116 폭격 · 134 낙뢰 기둥
         //테이블로 차후 관리해야하는 부분
-        //2026/11/28 맵 패턴 통합: 좁힌 맵에서는 143 탄막(유도탄 + 바닥 찌르기)으로 몰아붙인다
+        //좁힌 맵에서는 143 탄막(유도탄 + 바닥 찌르기)으로 몰아붙인다
         public static readonly long[] BossSqueezeFollowPatterns = { 143 };
         //천장이 내려와 있으면(천장 좁히기 · 동시에 좁히기) 아래쪽에서 피하기 힘든 패턴으로 몰아붙인다: 점프해야 피하는데 천장이 낮아 높이 못 뛴다.
         //136 충격파 장벽 · 135 가로 레이저 · 129 내려찍기(충격파) · 117 바닥 찌르기 (104 바닥 쓸기는 다가가자마자 쳐서 뺐다)
@@ -230,19 +230,19 @@ namespace Common
         //피하기 패턴 둘이 붙으면 뒤의 것은 건너뛴다 (피하기 → 붙어 치기로 번갈아)
         //테이블로 차후 관리해야하는 부분
         public static readonly bool BossTacticsEnabled = true;
-        //결투자 마디 (BossBarPlanner, 2026/11/28 패턴 구조 정리): 켜면 확률 작전 대신 페이즈 테마 + 정해진 마디로 싸운다 (예측할 수 있게, 테마가 묶이게).
+        //결투자 마디 (BossBarPlanner): 켜면 확률 작전 대신 페이즈 테마 + 정해진 마디로 싸운다 (예측할 수 있게, 테마가 묶이게).
         //한 마디 = 거대 패턴 → 맵 패턴 → 거대 패턴 → 짧은 쉼. 큰 스킬은 게이지가 찼을 때 마디 처음에만
         //1페이즈 지상 결투 : 검무 · 돌격 · 함정 + 탄막 (기둥 · 게이지 없음)
         //2페이즈 흔들리는 대지 : 검무 · 돌격 · 몰아붙이기 + 지각 변동 · 협곡 (떨어지는 기둥 · 큰 스킬 게이지 시작)
         //3페이즈 폭풍 : 몰아붙이기 · 하늘 낙하 · 검무 + 폭풍 · 피아노
         //테이블로 차후 관리해야하는 부분
         public static readonly bool BossBarEnabled = true;
-        //2026/11/28 리듬 프레이즈 설계: 마디의 거대 패턴 자리를 리듬 프레이즈(211 ~ 218)가 맡는다. 1페이즈는 맵 패턴(브레이크) 없이 프레이즈만
+        //리듬 프레이즈(211 ~ 218)는 지금 쉰다. 마디의 거대 패턴 자리를 맡을 때는 1페이즈에 맵 패턴(브레이크) 없이 프레이즈만 쓴다
         //211 사박 · 212 연타 · 213 엇박 · 214 쓸기 끊기 (1페이즈부터) / 215 꿰뚫기 · 216 당김음 · 217 두 마디 (2페이즈부터) / 218 폭주 (3페이즈)
-        //2026/11/28 보스 전투 패턴 명세서로 바꿈 (리듬 프레이즈는 쉰다. 박 예약 · 판정 엔진은 명세서 패턴이 다시 쓴다):
+        //지금 마디는 전투 패턴(151 ~ 164)으로 짠다. 리듬 프레이즈의 박 예약 · 판정 엔진은 BossBeatKit이 다시 쓴다:
         //1페이즈 151 3단계 차징 범위 베기 · 152 4회 연속 베기 · 153 3회 슬라이드 돌진 후 베기 · 154 공중 도약 · 부유 낙뢰 후 내려찍기 · 156 카운터 차징
         //2페이즈 151 · 152 · 153 (마지막 베기에 잔상 참격) · 164 회전 레이저 + 공중 도약 · 162 천장 · 바닥 압축과 데미지 기둥 · 156
-        //3페이즈는 명세 미정이라 2페이즈 구성을 그대로 쓴다. 155 회전 베기 후 카운터 어택(후속 공격)은 삭제했다
+        //3페이즈는 아직 패턴이 정해지지 않아서 2페이즈 구성을 그대로 쓴다. 155 회전 베기 후 카운터 어택(후속 공격)은 쓰지 않는다
         public static readonly long[][] BossPhaseGrandPatterns =
         {
             new long[] { 151, 152, 153, 154, 156 },
@@ -264,18 +264,18 @@ namespace Common
             new long[] { },
             new long[] { },
         };
-        //후속 공격 (명세서 P1-05): 이 패턴들이 끝난 뒤 이 확률로 회전 베기 후 카운터 어택이 이어진다
-        //2026/11/28 : P1-05 삭제로 후속 공격을 끈다 (이어 붙일 패턴이 없다: BossFollowUpSources를 비웠다)
+        //후속 공격 (P1-05): 이 패턴들이 끝난 뒤 이 확률로 회전 베기 후 카운터 어택이 이어진다
+        //P1-05를 쓰지 않으므로 BossFollowUpSources를 비워서 후속 공격을 끈다
         public const long BossFollowUpPatternId = 155;
         public const float BossFollowUpChance = 0.3f;
         public static readonly HashSet<long> BossFollowUpSources = new() { };
-        //압축(Squeeze)이 진행 중이거나 남아 있는 동안 고르지 않는 패턴 (명세서 P2-02: 압축 + 회전 레이저가 겹치면 피할 수 없다)
+        //압축(Squeeze)이 진행 중이거나 남아 있는 동안 고르지 않는 패턴 (P2-02: 압축 + 회전 레이저가 겹치면 피할 수 없다)
         public static readonly HashSet<long> BossSqueezeBlockedPatterns = new() { 164 };
         //프레이즈는 끝에 한 마디를 스스로 쉬므로 마디 끝 쉼은 짧게
         public const float BossBarRestSeconds = 0.2f;       //마디 끝 쉼(초)
         public const float BossBarAfterMapRest = 0.6f;      //맵 패턴 뒤 거대 패턴 전 숨 고르기(초)
-        public const int FallingPillarFromPhase = 0;        //떨어지는 기둥이 시작되는 페이즈 (0부터). 명세서 2-1: 모든 페이즈
-        public const int OverdriveFromPhase = 99;           //큰 스킬 게이지가 시작되는 페이즈 (0부터). 명세서에 없어서 끈다(99)
+        public const int FallingPillarFromPhase = 0;        //떨어지는 기둥이 시작되는 페이즈 (0부터). 모든 페이즈에 떨어진다
+        public const int OverdriveFromPhase = 99;           //큰 스킬 게이지가 시작되는 페이즈 (0부터). 아직 전투에 넣지 않아서 끈다(99)
         public static readonly (string Name, string Steps, float Weight, string When)[] BossTactics =
         {
             //상황 작전 (거대 패턴: 201 검무 · 202 돌격 · 203 함정 · 204 몰아붙이기)
@@ -291,7 +291,7 @@ namespace Common
             ("기본 돌격", "202", 0.8f, "Any"),
             ("몰아붙이기", "204", 0.6f, "Any"),
             ("기본 하늘 낙하", "205", 0.5f, "Any"),
-            //맵 패턴 (2026/11/28 통합: 141 지각 변동 · 142 협곡 · 143 탄막 · 145 폭풍 · 127 피아노)
+            //맵 패턴 (141 지각 변동 · 142 협곡 · 143 탄막 · 145 폭풍 · 127 피아노)
             ("폭풍 깔고 검무", "145,201", 0.9f, "Any"),
             ("지각 변동 뒤 하늘 낙하", "141,205", 0.8f, "Any"),
             ("탄막 뒤 돌격", "143,202", 0.8f, "Any"),
@@ -359,7 +359,7 @@ namespace Common
         public const float BossMapWallThickness = 0.8f;
         public const float BossMapWallHeight = 1.6f;
         public const float BossMapWallSpeed = 12f;
-        //폭풍 (2026/11/28 맵 패턴 통합: 유도 미사일 · 낙뢰 · 레이저 · 장벽 4개를 하나로): 장벽(점프) → 낮은 레이저(점프) → 낙뢰(옆으로) → 낮은 레이저(점프)를 박 간격마다 돌린다.
+        //폭풍 (유도 미사일 · 낙뢰 · 레이저 · 장벽 4개를 하나로 묶은 맵 패턴): 장벽(점프) → 낮은 레이저(점프) → 낙뢰(옆으로) → 낮은 레이저(점프)를 박 간격마다 돌린다.
         //높은 레이저(바닥에 있기)는 넣지 않는다: 밀려오는 장벽(점프)과 겹치면 피할 수 없다
         //테이블로 차후 관리해야하는 부분
         public const int BossMapStormCount = 8;
@@ -492,14 +492,14 @@ namespace Common
         public static readonly Color BossSpikeWarningColor = new(1f, 0.3f, 0.4f, 0.28f);
         //떨어지는 기둥 (결투장 맵 기믹, BossFallingPillar): 보스전 동안 하늘에서 큰 기둥이 하나씩 떨어져 박힌다.
         //깔리면 데미지, 박힌 뒤 FallingPillarLifeTime(초) 동안 벽으로 남아 카운터 월 바운스에 쓰이고, 그 뒤 터지며 범위 데미지를 준다
-        //2026/11/28 : 맵에 세워 둔 카운터 기둥 4개를 빼고 이것으로 바꿨다
+        //카운터 월 바운스에 쓸 벽은 맵에 따로 세워 두지 않고 이 기둥이 맡는다
         //테이블로 차후 관리해야하는 부분
         public const float FallingPillarStartDelay = 4f;         //보스전 시작 후 첫 기둥까지(초)
         public const float FallingPillarIntervalMin = 4f;       //다음 기둥까지(초) 최소 · 최대 (그 사이에서 무작위)
         public const float FallingPillarIntervalMax = 6f;
         public const int FallingPillarMaxAlive = 4;             //한 번에 남아 있는 기둥 수
         public const float FallingPillarWidth = 3f;
-        public const float FallingPillarHeight = 4.5f;          //2026/11/28 수정 명세: 더 많이 · 더 크게 (2 × 3.2 → 3 × 4.5, 간격 7 ~ 11초 → 4 ~ 6초, 최대 2 → 4개)
+        public const float FallingPillarHeight = 4.5f;
         public const float FallingPillarWarnBeats = 3f;         //떨어질 자리 바닥 예고(박). 예고가 끝난 뒤 첫 정박에 박힌다
         public const float FallingPillarFallTime = 0.3f;        //천장에서 바닥까지 떨어지는 시간(초)
         public const float FallingPillarLifeTime = 15f;         //박힌 뒤 터질 때까지(초)
@@ -512,12 +512,12 @@ namespace Common
         //데미지 (위력에서 맞는 쪽 방어력 5를 뺀다): 플레이어는 깔림 15 · 폭발 20, 결투자는 깔림 100 · 폭발 200
         public const int FallingPillarCrushPower = 20;
         public const float FallingPillarCrushStagger = 0.6f;
-        //명세서 2-1: 깔린 플레이어는 기둥 범위보다 조금 더 밀려나고(월 바운스 넉백 거리 규칙) 짧게 굳는다
+        //깔린 플레이어는 기둥 범위보다 조금 더 밀려나고(월 바운스 넉백 거리 규칙) 짧게 굳는다
         public const float FallingPillarCrushStun = 0.5f;
         public const float FallingPillarCrushKnock = 12f;
         public const int FallingPillarBlastPower = 25;
         public const float FallingPillarBlastStagger = 0.6f;
-        public static readonly bool FallingPillarHurtsBoss = false;  //결투자도 깔리고 폭발에 휘말리는지 (2026/11/28 : 결투자는 맞지 않게)
+        public static readonly bool FallingPillarHurtsBoss = false;  //결투자도 깔리고 폭발에 휘말리는지
         public const int FallingPillarCrushBossPower = 105;
         public const int FallingPillarBlastBossPower = 205;
         public static readonly Color FallingPillarColor = new(0.64f, 0.6f, 0.74f, 1f);
@@ -527,7 +527,6 @@ namespace Common
         //결투장 아무 곳에 뜨는 결정(BossOverdriveShard)을 공격으로 부수면 게이지가 깎인다. 그냥 두면 사라지며 게이지를 조금 더 채운다.
         //게이지가 다 차면 결투자가 결투장 가운데 위로 떠올라 큰 스킬을 모은다(301 패턴). 모으는 동안 뜨는 핵을 모두 부수면 스킬이 끊기고 결투자가 크게 굳는다.
         //못 막으면 결투장 전체가 터진다: 바닥에 표시된 안전지대 안에 있으면 맞지 않는다 (아프지만 살아남는 정도)
-        //2026/11/28 : 처음 넣음
         //테이블로 차후 관리해야하는 부분
         public const long OverdrivePatternId = 301;
         public const float OverdriveStartDelay = 10f;                   //보스전 시작 후 게이지 · 첫 결정까지(초)
@@ -564,12 +563,12 @@ namespace Common
         public static readonly Color OverdriveSafeEdgeColor = new(0.7f, 1f, 0.8f, 0.85f);
         //거대 패턴 동작 (Rush 왕복 돌진 · Hop 뒤로 뛰기 · Quake 바닥 충격파)
         //테이블로 차후 관리해야하는 부분
-        //2026/11/28 피드백: 돌진마다 플레이어를 다시 겨누지 않고 결투장 끝에서 끝까지 왕복한다 (속도 24 → 30, 한 번 최대 2.5 → 4초)
+        //돌진마다 플레이어를 다시 겨누지 않고 결투장 끝에서 끝까지 왕복한다
         public const float BossRushSpeed = 30f;                         //돌진 속도(칸/초)
         public const float BossRushEdgeMargin = 2.5f;                   //결투장 끝에서 멈추는 여유(칸)
         public const float BossRushMaxSeconds = 4f;
         public const float BossRushSmashReach = 1.4f;
-        //리듬 프레이즈 (Phrase 커맨드, 2026/11/28 결투자 리듬 프레이즈 설계)
+        //리듬 프레이즈 (Phrase 커맨드)
         //테이블로 차후 관리해야하는 부분
         public const float BossPhraseParryWindowBeats = 0.22f;          //받아넘기기 판정 창 (음표 시각 ± 박). 반박 음표끼리 겹치지 않게 0.25 아래
         public const float BossPhrasePerfectBeats = 0.08f;              //정박 판정 (± 박)
@@ -583,24 +582,24 @@ namespace Common
         public const int BossPhraseHitDamage = 12;                      //베기 · 돌진에 맞으면 (플레이어 체력 100)
         public const int BossPhraseHeavyDamage = 20;                    //강타에 맞으면
         public const float BossPhraseHitStun = 0.4f;
-        //보스 전투 패턴 명세서 (2026/11/28). 위력은 플레이어 방어력을 빼기 전 값. 거리 · 높이는 칸
+        //결투자 전투 패턴 (P1-01 ~ P2-03). 위력은 플레이어 방어력을 빼기 전 값. 거리 · 높이는 칸
         //테이블로 차후 관리해야하는 부분
-        public const float SpecChargeReach = 14f;           //P1-01 3단계 차징 범위 베기: 앞 · 등 뒤 · 높이 (가장 넓다. 2026/11/28 수정 명세: 대시 · 더블 점프로 벗어나거나 카운터해야 할 만큼)
+        public const float SpecChargeReach = 14f;           //P1-01 3단계 차징 범위 베기: 앞 · 등 뒤 · 높이 (가장 넓다. 대시 · 더블 점프로 벗어나거나 카운터해야 할 만큼)
         public const float SpecChargeBack = 3f;
         public static readonly float[] SpecChargeStageScale = { 0.45f, 0.7f, 1f };   //차징 1 · 2 · 3단계의 바닥 범위 예고 크기 (점점 커진다)
-        public const float SpecChargeHeight = 9f;           //2026/11/28 또 추가: Y축을 확실하게 크게 (5.5 → 9, 3단 점프 높이 약 8.7칸까지 덮는다 — 대시로 벗어나거나 카운터)
+        public const float SpecChargeHeight = 9f;           //3단 점프 높이(약 8.7칸)까지 덮어서 점프로는 못 피한다. 대시로 벗어나거나 카운터한다
         public const int SpecChargePower = 30;
         public const float SpecQuadReach = 10f;             //P1-02 4회 연속 베기 (압도적이지만 차징 베기보다 좁다)
         public const float SpecQuadBack = 2f;
         public const float SpecQuadHeight = 5f;
         public const int SpecQuadPower = 22;
-        public const float SpecQuadChaseSpeed = 16f;        //베기 사이 쫓아가는 최고 속도(칸/초, 공중까지 날아서). 2026/11/28 또 추가: 더 빠르고 정확하게 (7 → 16)
+        public const float SpecQuadChaseSpeed = 16f;        //베기 사이 쫓아가는 최고 속도(칸/초, 공중까지 날아서)
         public const float SpecQuadStandOff = 4f;           //쫓아갈 때 플레이어 옆으로 떨어지는 거리(칸)
         public const float SpecQuadChaseMaxSpeed = 80f;     //첫 1박 안에 SpecQuadStandOff까지 들어가려고 빨라지는 최고 속도(칸/초. 허공에서 베지 않게)
-        //카운터는 치기 직전 이 박 안에 누른 것만 받아낸다 (차징 중 미리 누른 카운터는 공격에 대한 카운터가 아니다. 명세서 P1-01 또 추가)
+        //카운터는 치기 직전 이 박 안에 누른 것만 받아낸다 (차징 중 미리 누른 카운터는 공격에 대한 카운터가 아니다)
         //전투 수치 에셋(CombatTuning)에서 읽는다. 작업 오버레이의 수치 조절 창이 플레이 중에 바꾼다 (기본 1.2f)
         public static float SpecCounterAcceptBeats => CombatTuning.Current.SpecCounterAcceptBeats;
-        public const float SpecSlideDistance = 16f;         //P1-03 슬라이드 한 번 거리 · 걸리는 박 · 판정 높이(점프로 넘는다) · 위력 (2026/11/28 수정 명세: 7 → 16칸)
+        public const float SpecSlideDistance = 16f;         //P1-03 슬라이드 한 번 거리 · 걸리는 박 · 판정 높이(점프로 넘는다) · 위력
         public const float SpecSlideBeats = 1f;
         public const float SpecSlideMaxSpeed = 60f;          //돌진 최고 속도(칸/초, 바닥 · 천장에서 꺾여 남은 거리를 갈 때)
         public static readonly Vector2 SpecSlideHitSize = new(2.6f, 1.8f);   //돌진 판정 (몸 가운데, 가는 방향으로 돌린 사각형. 가로로 가면 점프로 넘는다)
@@ -612,10 +611,10 @@ namespace Common
         public const float SpecSkyFollowSpeed = 12f;
         public const int SpecLightningCount = 16;           //P1-04 낙뢰: 1박마다 16번, 떨어질 자리 예고(박)
         public const float SpecLightningLeadBeats = 2f;
-        //P1-04 낙뢰 공격력 (2026/11/29: 데미지 기둥 공격력 5는 플레이어 기계 방어력 5에 막혀 0이 됐다. 방어력을 빼고 10이 들어간다)
+        //P1-04 낙뢰 공격력. 플레이어 기계 방어력(5)보다 커야 한다. 같으면 방어력에 막혀 0이 된다
         //전투 수치 에셋(CombatTuning)에서 읽는다. 작업 오버레이의 수치 조절 창이 플레이 중에 바꾼다 (기본 15)
         public static int SpecLightningPower => CombatTuning.Current.SpecLightningPower;
-        public const float SpecDiveWidth = 14f;             //P1-04 내려찍기 판정 폭 · 높이 · 위력 (2026/11/28 수정 명세: 압도적 범위)
+        public const float SpecDiveWidth = 14f;             //P1-04 내려찍기 판정 폭 · 높이 · 위력 (압도적 범위)
         public const float SpecDiveHeight = 4f;
         public const int SpecDivePower = 28;
         public const float SpecLaserSweepBeats = 6f;        //P2-03 회전 레이저: 한 바퀴(박), 시계 → 반시계 사이 멈춤(박)
@@ -632,7 +631,7 @@ namespace Common
         public const float SpecCounterRadius = 10f;
         public const float SpecCounterChargeRadius = 16f;   //P1-06 카운터 차징: 거대한 광범위 카운터 베기 반폭 · 높이
         public const float SpecCounterChargeHeight = 6f;
-        //P2-02 압축 사이클 (2026/11/28 수정 명세): 사이클 수 · 사이클마다 기둥 수(2박 간격) · 첫 이동(박) · 옮겨 가기(박) · 발사 예고(박) · 떠 있는 높이(압축된 바닥 위)
+        //P2-02 압축 사이클: 사이클 수 · 사이클마다 기둥 수(2박 간격) · 첫 이동(박) · 옮겨 가기(박) · 발사 예고(박) · 떠 있는 높이(압축된 바닥 위)
         //옮겨 갈 때 원근: 뒤로 지나갈 때 크기 · 앞으로 지나갈 때 크기 · 그림 순서 차이
         public const int SpecCompressCycles = 3;
         public const int SpecCompressShots = 5;
@@ -657,7 +656,7 @@ namespace Common
         public static readonly Rect BossHiResFallbackView = new(0f, 0f, 40f, 22f);
         public const int AfterimageFromPhase = 1;           //P2-01 잔상 참격: 시작 페이즈(0부터 = 2페이즈), 쏘기까지 최소(박, 그 뒤 첫 강박에 쏜다)
         public const float AfterimageMinLeadBeats = 2f;
-        //참격: 마지막 베기 방향(8방향)으로 결투장 끝까지. 2026/11/28 추가추가: 범위를 키움(두께 0.8 → 1.6, 길이 2.4 → 6), 지나갈 길에 잔상을 AfterimageTrailSpacing 간격으로 줄지어 표시
+        //참격: 마지막 베기 방향(8방향)으로 결투장 끝까지. 지나갈 길에 잔상을 AfterimageTrailSpacing 간격으로 줄지어 표시한다
         public const float AfterimageSlashSpeed = 26f;
         public const float AfterimageSlashThickness = 1.6f;
         public const float AfterimageSlashLength = 6f;
@@ -688,7 +687,6 @@ namespace Common
         public const float BossPerchEdgeMargin = 2.5f;
         public const float BossPerchFollow = 3.75f;
         //대지 올리기: 솟는 데 걸리는 박, 유지 박, 다 솟은 순간 튕겨 올리는 속도 · 솟는 동안 끌어당기는 속도(칸/초), 끌어당기는 범위(칸)
-        //2026/11/27 피드백: 더 높이 솟고, 더 세게 끌어당기고, 더 높이 튕겨 오르게 (솟기 0.25 → 0.5박, 튕김 11 → 26, 끌어당김 16 → 30, 범위 8 → 12)
         public const float BossLiftLeadBeats = 0.5f;
         public const float BossLiftHoldBeats = 2f;
         public const float BossLiftBounce = 26f;

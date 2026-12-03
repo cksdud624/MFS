@@ -7,9 +7,6 @@ namespace InGame.Fx
     {
         private static MaterialPropertyBlock _mpb;
 
-        /// <summary>침식 셰이더. FxPlayerLoader가 Addressables로 읽어 넣는다. 없으면 침식 머티리얼을 만들지 않는다</summary>
-        public static Shader ErodeShader { get; set; }
-
         public static void Apply(Renderer[] rs, FxTrack k, float prog)
         {
             if (rs == null || k.mats == null || k.mats.Count == 0) return;
@@ -30,12 +27,11 @@ namespace InGame.Fx
             foreach (var r in rs) if (r != null) r.SetPropertyBlock(null);
         }
 
-        /// <summary>침식 셰이더 머티리얼(빛 · 보통). 없으면 null.</summary>
-        public static Material Erode(bool add)
+        /// <summary>침식 셰이더로 머티리얼(빛 또는 보통 섞기)을 만든다. 셰이더가 없거나 지원되지 않으면 null이다</summary>
+        public static Material Erode(Shader shader, bool add)
         {
-            var sh = ErodeShader;
-            if (sh == null || !sh.isSupported) return null;
-            var m = new Material(sh) { hideFlags = HideFlags.HideAndDontSave };
+            if (shader == null || !shader.isSupported) return null;
+            var m = new Material(shader) { hideFlags = HideFlags.HideAndDontSave };
             m.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
             m.SetFloat("_DstBlend", (float)(add ? UnityEngine.Rendering.BlendMode.One : UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha));
             return m;

@@ -34,7 +34,7 @@ namespace InGame.Component.State
         private int _dashStepCount;
         //카운터로 그 자리에 얼려 둔 중인지 (mori-kit Counter Position Lock: 공중이어도 떨어지지 않고 멈춘다)
         private bool _counterFrozen;
-        //반격이 치는 시각(이번 단계 판정 중 가장 이른 것). 이 뒤가 후딜 — 카운터 대시 캔슬 (2026/12/02 되살림, 기획 결정)
+        //이번 단계가 처음 치는 시각(초). 반격이면 이 뒤가 후딜이라 플레이어가 대시로 끊을 수 있다
         private float _counterAttackHitTime;
         #endregion
 
@@ -96,7 +96,7 @@ namespace InGame.Component.State
                 case ActionType.Attack:
                 case ActionType.CounterAttack:
                     UpdateAttack();
-                    //반격이 치는 순간을 지나면 후딜: 플레이어는 여기서부터 대시로 끊을 수 있다 (2026/12/02 되살림, 기획 결정)
+                    //반격이 치는 순간을 지나면 후딜이다. 플레이어는 여기서부터 대시로 끊을 수 있다
                     if (ObjectContext.ActionType is ActionType.CounterAttack && _elapsed >= _counterAttackHitTime)
                         ObjectContext.SetCounterAttackRecovering(true);
 
@@ -268,11 +268,18 @@ namespace InGame.Component.State
             LoadHitBoxes(attackCommands);
             PlanBeatSync();
 
-            //반격이 치는 시각 = 가장 이른 판정 시작. 판정이 없으면 휘두르기 절반을 친 순간으로 본다 (2026/12/02 되살림, 기획 결정)
             ObjectContext.SetCounterAttackRecovering(false);
-            _counterAttackHitTime = _attackTime * 0.5f;
-            for (int i = 0; i < _hitBoxes.Count; i++)
-                _counterAttackHitTime = i == 0 ? _hitBoxes[i].StartTime : Mathf.Min(_counterAttackHitTime, _hitBoxes[i].StartTime);
+            _counterAttackHitTime = GetFirstHitTime();
+        }
+
+        //이번 단계가 처음 치는 시각(가장 이른 판정 시작). 판정이 없으면 휘두르는 시간의 CounterAttackHitTimeRatio 지점으로 본다
+        private float GetFirstHitTime()
+        {
+            if (_hitBoxes.Count == 0) return _attackTime * CounterAttackHitTimeRatio;
+
+            float first = _hitBoxes[0].StartTime;
+            for (int i = 1; i < _hitBoxes.Count; i++) first = Mathf.Min(first, _hitBoxes[i].StartTime);
+            return first;
         }
 
         /// <summary>

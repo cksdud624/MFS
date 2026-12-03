@@ -1,4 +1,4 @@
-/* ───────── 도트 편집기(ae-*) · 작업실(ws-*) — stage18 ───────── */
+/* 도트 편집기(ae-*) · 작업실(ws-*) */
 .ae { flex-direction: column; border-color: #3A4256; }
 .ae--dock { position: absolute; left: 0; top: 0; bottom: 0; border-right-width: 2px; }
 .ae--full { flex-grow: 1; }
@@ -28,7 +28,7 @@
 .ws-tune-row { flex-direction: row; align-items: center; min-height: 32px; flex-shrink: 0; }
 .ws-tune-row .ae-k { flex-grow: 1; }
 .ws-tune-v { font-size: 13px; color: #F2F4F8; min-width: 48px; -unity-text-align: middle-center; margin-right: 4px; flex-shrink: 0; }
-/* stage19: 타임라인 · 세로 도구 · 색 패널 */
+/* 타임라인 · 세로 도구 · 색 패널 */
 .ae-tools { flex-shrink: 0; flex-direction: column; }
 .ae-tool { -unity-text-align: middle-center; white-space: normal; }
 .ae-tool-pair { flex-direction: row; flex-shrink: 0; }
@@ -71,14 +71,14 @@
 .ws-ctl { font-size: 12px; color: #FCD535; white-space: normal; flex-shrink: 0; min-height: 18px; }
 .ae-imp { flex-direction: column; flex-shrink: 0; border-width: 1px; border-radius: 6px; padding: 4px 6px 0 6px; margin-bottom: 4px; }
 .ae-imp-n { font-size: 12px; color: #F2F4F8; white-space: normal; margin-bottom: 3px; flex-shrink: 0; }
-/* stage19e: 그림 칸을 넓게 — 옆 패널 · 도구 · 타임라인을 줄이고 캔버스가 남는 자리를 다 쓴다 */
+/* 그림 칸을 넓게 — 옆 패널 · 도구 · 타임라인을 줄이고 캔버스가 남는 자리를 다 쓴다 */
 .ae--dock { width: 66%; min-width: 900px; }
 .ae-tool { font-size: 11px; padding: 4px 2px; }
 .ae-tool-pair .ae-btn { width: 28px; }
 .ae-view { min-height: 360px; flex-grow: 1; }
 .ae-tl-sv { height: 150px; min-height: 110px; }
 .ae-tl-name { width: 160px; min-width: 160px; }
-/* 2026/12/02 긴 이름은 칸 안에서 … 로 줄이고(옆 칸을 침범하지 않게) 전체 이름은 툴팁으로 */
+/* 긴 이름은 옆 칸을 침범하지 않게 칸 안에서 … 로 줄이고, 전체 이름은 툴팁으로 보여준다 */
 .ae-tl-label { white-space: nowrap; text-overflow: ellipsis; }
 .ws-left { flex-grow: 4; }
 .ws-right { flex-grow: 2; min-width: 300px; }
@@ -90,10 +90,10 @@
 .ae-key-row { flex-direction: row; align-items: center; min-height: 32px; flex-shrink: 0; border-bottom-width: 1px; border-color: #1E2330; }
 .ae-key-n { flex-grow: 1; font-size: 13px; color: #F2F4F8; -unity-text-align: middle-left; white-space: normal; min-width: 120px; }
 .ae-key-b { min-width: 120px; margin: 2px 6px 2px 0; -unity-text-align: middle-center; }
-/* stage20b — 타임라인 레이어 이름 바꾸기 */
+/* 타임라인 레이어 이름 바꾸기 */
 .ae-tl-rename { flex-grow: 1; flex-shrink: 1; min-width: 60px; min-height: 26px; margin: 0 4px 0 0; }
 .ae-tl-rename > .unity-base-text-field__input { font-size: 12px; background-color: #0E1016; color: #F2F4F8; border-color: #FCD535; }
-/* stage20d — 여러 프레임 · 레이어 고르기 / 가져오기 목록에서 빼기 / 단축키 묶음 제목 */
+/* 여러 프레임 · 레이어 고르기 / 가져오기 목록에서 빼기 / 단축키 묶음 제목 */
 .ae-tl-head--sel { background-color: #2B4A7A; color: #FFFFFF; border-color: #6FA8FF; }
 .ae-tl-row--sel { background-color: rgba(111, 168, 255, 0.12); }
 .ae-tl-cell--sel { border-color: #6FA8FF; border-width: 2px; }
@@ -102,7 +102,7 @@
 .ae-imp-x { min-width: 30px; min-height: 26px; padding: 0 6px; margin: 0 0 3px 0; -unity-text-align: middle-center; color: #FFB4B4; flex-shrink: 0; }
 .ae-imp--hidden { opacity: 0.65; }
 .ae-key-sec { font-size: 13px; color: #FCD535; -unity-font-style: bold; margin: 10px 0 2px 0; padding: 2px 0; min-height: 22px; flex-shrink: 0; border-bottom-width: 1px; border-color: #3A4256; }
-/* stage20e — 자유 변형 막대 */
+/* 자유 변형 막대 */
 .ae-xf { flex-direction: row; flex-wrap: wrap; align-items: center; flex-shrink: 0; padding: 4px 6px; margin: 2px 0 4px 0; background-color: #2A2410; border-width: 1px; border-color: #FCD535; border-radius: 6px; }
 .ae-xf > .ae-k { color: #FCE9A0; margin: 0 4px 0 2px; }
 .ae-xf > .ae-int { width: 64px; min-width: 64px; }
@@ -152,7 +152,7 @@
 .ae-tl-sv .unity-scroller:hover .unity-scroller__slider .unity-base-slider__dragger { background-color: rgba(252,213,53,0.85); }
 .ae-tl-sv .unity-scroller--vertical:hover .unity-scroller__slider .unity-base-slider__dragger { width: 12px; left: 2px; }
 .ae-tl-sv .unity-scroller--horizontal:hover .unity-scroller__slider .unity-base-slider__dragger { height: 12px; top: 2px; }
-/* 2026/11/30 — 높은 해상도 그림용: 그림 칸을 최대로. 빈틈 없이 최소 간격(단추는 28px 이상 유지) */
+/* 높은 해상도 그림용: 그림 칸을 최대로. 빈틈 없이 최소 간격(단추는 28px 이상 유지) */
 .ws { padding: 4px; }
 .ws-right { margin-left: 6px; }
 .ws-preview { margin-bottom: 4px; }
@@ -168,7 +168,7 @@
 .ae-status { margin-top: 2px; }
 .ae-tl-sv { margin-bottom: 2px; }
 .cp-circle { margin: 2px 0 4px 0; }
-/* 2026/11/30 — 숫자 · 글 칸을 단추 크기에 맞춤(높이 28px · 숫자 칸은 좁게) */
+/* 숫자 · 글 칸을 단추 크기에 맞춤(높이 28px · 숫자 칸은 좁게) */
 .ae-int { width: 52px; min-width: 40px; height: 28px; min-height: 28px; max-height: 28px; flex-grow: 0; flex-shrink: 0; margin: 0 3px 3px 0; align-self: center; }
 .ae-int > .unity-base-text-field__input { margin: 0; padding: 0 5px; min-height: 0; -unity-text-align: middle-right; }
 .ae-text { height: 28px; min-height: 28px; max-height: 28px; margin: 0 3px 3px 0; align-self: center; }
@@ -176,7 +176,7 @@
 .ae-int > .unity-base-field__label, .ae-text > .unity-base-field__label { display: none; }
 .ws-tune-row .ae-int { width: 68px; }
 .ae-text.ae-tl-rename { height: 26px; min-height: 26px; max-height: 26px; margin: 0 4px 0 0; }
-/* ═══ 2026/11/30 — 시안(작업실 재구성) 색 체계: 눈이 편한 낮은 대비의 남색 면 + 가는 테두리 ═══
+/* 색 체계: 눈이 편한 낮은 대비의 남색 면 + 가는 테두리
    바탕 #0B0D12 · 면 #12151D · 단추 #1C2333 · 입력 #151923 · 가는 줄 #2A3142 · 단추 테두리 #3A4256
    켜짐 #2B4F7A/#4A78B0 · 흐린 글 #9AA4B8 · 보조 글 #C9CFDB · 강조 #FCD535 · 있음 #6FD08C */
 .ae { background-color: #0B0D12; }
@@ -201,7 +201,7 @@
 .ae-tl-cell--has { background-color: #2B4F7A; border-color: #2B4F7A; }
 .ae-tl-cell--hold { background-color: #1F3350; color: #9FC4F0; }
 .ae-tl-row--on { background-color: rgba(252, 213, 53, 0.10); }
-/* 2026/12/02 타임라인 고른 상태 — 위의 칸 기본색(.ae-tl-head / .ae-tl-cell / --has)이 뒤에 있어 고른 표시를 덮던 문제. 상태 규칙은 기본색보다 뒤에 둔다 */
+/* 타임라인의 고른 상태. 칸 기본색(.ae-tl-head, .ae-tl-cell, --has)보다 뒤에 둬야 고른 표시가 덮이지 않는다 */
 .ae-tl-row--sel { background-color: rgba(111, 168, 255, 0.12); }
 .ae-tl-head--sel { background-color: #2B4A7A; color: #FFFFFF; border-color: #6FA8FF; }
 .ae-tl-head--on { background-color: #FCD535; color: #14161C; border-color: #FCD535; -unity-font-style: bold; }
@@ -216,7 +216,7 @@
 .ws { background-color: #0B0D12; }
 .ws-preview { border-color: #3A4256; }
 .cp-sw { border-color: #2A3142; }
-/* ═══ 파일 열기 창(시안 FileOpen 그대로) ═══ */
+/* 파일 열기 창 */
 .fd-card { width: 1052px; height: 672px; max-width: 96%; max-height: 94%; background-color: #12151D; border-width: 2px; border-color: #3A4256; border-radius: 10px; flex-direction: column; overflow: hidden; }
 .fd-hd { flex-direction: row; align-items: center; height: 52px; min-height: 52px; flex-shrink: 0; padding: 0 16px; border-bottom-width: 1px; border-color: #2A3142; }
 .fd-title { font-size: 16px; -unity-font-style: bold; color: #FCD535; margin-right: 10px; flex-shrink: 0; }
@@ -275,7 +275,7 @@
 .fd-pop > .ae-btn { margin: 0 0 2px 0; -unity-text-align: middle-left; background-color: #12151D; border-color: rgba(0, 0, 0, 0); }
 .fd-pop > .ae-btn:hover { background-color: #2B4F7A; }
 .fd-pop > .ae-btn--on { background-color: #1C2333; border-color: #4A78B0; }
-/* ═══ 작업실 오른쪽 칸 (2026/11/30 — 시안 ‘작업실 재구성’) ═══ */
+/* 작업실 오른쪽 칸 */
 .ws-right--panel { background-color: #12151D; border-width: 1px; border-color: #2A3142; border-radius: 8px; }
 .ws-hd { flex-direction: row; align-items: center; flex-shrink: 0; margin-bottom: 8px; }
 .ws-hd > .ae-btn { margin: 0 0 0 4px; font-size: 12px; }
@@ -299,7 +299,7 @@
 .ws-sw-dir > .ae-btn { flex-grow: 1; flex-basis: 0; height: 34px; min-height: 34px; }
 .ws-sw-row > .ae-btn--main, .ws-sw-row > .ae-btn--main:hover { background-color: #FCD535; border-color: #FCD535; color: #141413; -unity-font-style: bold; }
 .ws-hint { font-size: 12px; color: #9AA4B8; white-space: normal; margin-top: 6px; flex-shrink: 0; }
-/* ═══ 머리 줄 (2026/11/30 — 작업실 · 미리보기 같은 모양: iOS 처럼 촘촘하고 고른 간격) ═══
+/* 머리 줄 (작업실 · 미리보기 같은 모양: iOS 처럼 촘촘하고 고른 간격)
    높이 40 · 단추 28(둥글기 7) · 단추 사이 4 · 가는 테두리. 메뉴(파일 · 편집 …)는 테두리 없는 글 단추 */
 .wb-bar { flex-grow: 0; flex-shrink: 0; min-height: 40px; align-items: center; padding: 0 6px; margin-bottom: 4px; background-color: #12151D; border-width: 1px; border-color: #2A3142; border-radius: 8px; }
 .wb-bar > .ae-btn { height: 28px; min-height: 28px; margin: 0 0 0 4px; padding: 0 10px; font-size: 12px; border-width: 1px; border-radius: 7px; background-color: #1A1F2B; border-color: #2C3446; color: #E6E9F0; -unity-text-align: middle-center; }
@@ -318,7 +318,7 @@
 .ws-right--panel { padding: 0 6px 6px 6px; }
 .ws-hd.wb-bar { background-color: rgba(0, 0, 0, 0); border-width: 0; padding: 0; margin-bottom: 4px; }
 .ws-hd.wb-bar > .ws-hd-t { font-size: 15px; -unity-font-style: bold; color: #7FD6FF; margin: 0 0 0 4px; }
-/* 2026/11/30 정리 5: 코드 안에 있던 모양을 여기로 */
+/* 메뉴 팝업, 떠 있는 창, 정보 줄, 상태 글 */
 .ae-menu-pop { position: absolute; min-width: 220px; padding: 4px; background-color: rgba(22, 26, 36, 0.99); border-width: 1px; border-color: #5C6985; border-radius: 6px; }
 .ae-cwin { position: absolute; flex-direction: column; padding: 0 6px 4px 6px; background-color: rgba(18, 21, 29, 0.98); border-width: 1px; border-color: #3B4257; border-radius: 6px; }
 .ae-cwin-hd { flex-direction: row; align-items: center; min-height: 30px; }

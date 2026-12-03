@@ -30,7 +30,7 @@ namespace InGame.Component.Controller.Boss.Commands
             float velocityY = 4f * _height / airTime;
             float gravity = 8f * _height / (airTime * airTime);
             float startX = boss.transform.position.x;
-            //내려앉을 자리는 앞 줄 예고(Windup)를 시작한 순간의 플레이어 자리 (2026/11/28 피드백: 공중에서 끝까지 플레이어를 따라오면 피할 수 없다)
+            //내려앉을 자리는 앞 줄 예고(Windup)를 시작한 순간의 플레이어 자리다. 공중에서 끝까지 플레이어를 따라오면 피할 수 없다
             float targetX = BossAirMotion.GetLockedX(boss, startX);
             float velocityX = Mathf.Clamp((targetX - startX) / airTime, -BossAirMaxSpeedX, BossAirMaxSpeedX);
 

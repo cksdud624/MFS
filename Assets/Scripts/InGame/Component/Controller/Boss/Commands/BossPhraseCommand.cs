@@ -12,7 +12,7 @@ using static Common.GameDefine;
 namespace InGame.Component.Controller.Boss.Commands
 {
     /// <summary>
-    /// Phrase : 리듬 프레이즈 (2026/11/28 결투자 리듬 프레이즈 설계). 부르기 마디에 리듬을 들려주고, 받기 마디에 같은 리듬으로 친다.
+    /// Phrase : 리듬 프레이즈. 부르기 마디에 리듬을 들려주고, 받기 마디에 같은 리듬으로 친다.
     ///  · 칸 하나 = 반박, 한 마디 = 8칸. 다음 마디 첫 박에 시작한다
     ///  · 부르기 : 공격 없이 칸마다 음표 소리를 내고(리듬 막대가 켜진다), 그동안 칠 거리까지 다가간다. 칠 방향은 부르기 끝에 굳힌다
     ///  · 받기 : x 베기 · X 강타는 박에 맞춘 카운터로 받아넘긴다 (판정 창 ± BossPhraseParryWindowBeats, 안쪽 BossPhrasePerfectBeats는 정박).

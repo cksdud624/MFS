@@ -5,7 +5,7 @@ using UnityEngine.UIElements;
 namespace Kit.Overlay
 {
     /// <summary>
-    /// 오버레이 안내 창 (2026/11/30): 단축키 · 입력 규칙과 테스트 메모(플레이를 끝내도 남는다).
+    /// 오버레이 안내 창: 단축키 · 입력 규칙과 테스트 메모(플레이를 끝내도 남는다).
     /// 메모 칸은 글 입력 중 게임 조작 · 테스트 키가 멈추는지 확인하는 용도도 겸한다
     /// </summary>
     public sealed class OverlayInfoPanel : OverlayPanel

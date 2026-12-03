@@ -10,7 +10,7 @@ namespace InGame.Fx
 {
     /// <summary>
     /// 연출 재생기(FxPlayer)를 만들고 쓸 에셋을 Addressables로 준비한다. GameController가 전투를 준비할 때 오브젝트가 생기기 전에 한 번 부른다.
-    /// 카드(표), 이펙트 프리팹, 그림 트랙(카드가 쓰는 것만), 셰이더를 다 읽은 뒤에 재생기를 켠다. 오브젝트의 FxBridge는 다 만들어진 FxPlayer.Main을 쓴다.
+    /// 카드(표), 이펙트 프리팹, 그림 트랙(카드가 쓰는 것만), 셰이더를 다 읽은 뒤에 재생기를 Init한다. 만든 재생기는 GameController가 BattleContext에 넣는다.
     /// 읽은 에셋은 씬이 내려갈 때 Release로 놓는다
     /// </summary>
     public static class FxPlayerLoader
@@ -29,8 +29,7 @@ namespace InGame.Fx
             FxCardTable.Load(tables);
 
             var go = new GameObject("FxPlayer");
-            //프리팹과 그림을 다 넣은 뒤에 Awake(재생기 준비)가 돌게 꺼 둔 채로 붙인다
-            go.SetActive(false);
+            //프리팹과 그림을 다 넣은 뒤에 Init한다. 그 전에는 LateUpdate가 아무것도 하지 않는다
             go.transform.localScale = Vector3.one * FxUnitScale;
             var player = go.AddComponent<FxPlayer>();
             player.cam = null;
@@ -41,7 +40,7 @@ namespace InGame.Fx
 
             var spriteShader = await assets.LoadAssetAsync<Shader>(AssetPathFxSpriteShader);
             if (spriteShader != null) player.addMaterial = new Material(spriteShader);
-            FxMats.ErodeShader = await assets.LoadAssetAsync<Shader>(AssetPathFxErodeShader);
+            player.erodeShader = await assets.LoadAssetAsync<Shader>(AssetPathFxErodeShader);
 
             foreach (var prefab in await assets.LoadAllAsync<GameObject>(AssetPathFxPrefabs))
                 player.prefabs.Add(new FxPlayer.Prefab { name = prefab.name, prefab = prefab });
@@ -49,7 +48,7 @@ namespace InGame.Fx
 #if UNITY_EDITOR
             LoadEditorClips(player);
 #endif
-            go.SetActive(true);
+            player.Init();
             return player;
         }
 

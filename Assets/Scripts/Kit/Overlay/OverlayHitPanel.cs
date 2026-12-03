@@ -10,7 +10,7 @@ using static Common.GameDefine;
 namespace Kit.Overlay
 {
     /// <summary>
-    /// 판정 보기 창 (2026/11/30): 게임 화면 위에 판정을 겹쳐 그린다. 창이 열려 있는 동안만 그린다.
+    /// 판정 보기 창: 게임 화면 위에 판정을 겹쳐 그린다. 창이 열려 있는 동안만 그린다.
     ///  · 몸(피격 상자): 플레이어 청록, 적 자홍 (ObjectContext.Position + ColliderOffset, HurtBoxSize)
     ///  · 공격 판정(표): HitBox 레이어의 켜진 트리거 콜라이더 (HurtBox는 빼고) 주황
     ///  · 패턴 판정: 패턴과 위험물이 직접 맞히는 상자, 원 (메인의 HitShapeLog 기록) 빨강, 0.35초 동안 흐려진다

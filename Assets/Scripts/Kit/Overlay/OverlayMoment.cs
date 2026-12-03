@@ -11,7 +11,7 @@ using static Common.GameDefine;
 namespace Kit.Overlay
 {
     /// <summary>
-    /// 킷 작업실 ‘순간 전체 미리보기’ (2026/11/30). 게임은 멈춰 둔 채, 연출 탭의 카드 시간에 맞춰
+    /// 킷 작업실 ‘순간 전체 미리보기’. 게임은 멈춰 둔 채, 연출 탭의 카드 시간에 맞춰
     /// 실제 게임이 그 순간에 보여 주는 것을 실제 플레이어 위에 그린다 → 되감기, 한 프레임, 개별 보기.
     ///  · 애니메이션: 메인 클립(Animation/(번호)/Attack1.anim …)을 그 시각으로 샘플한다. 공격 → 그 타의 준비(ReadyAttack) → 준비(Ready) 순서도 메인과 같다
     ///  · 메인 이펙트: 메인 프리팹(Effect/(번호)/Dash.prefab …)을 그 시각 모습으로 (플레이어 공격 이펙트는 게임처럼 숨김, UseKitSwingFx)

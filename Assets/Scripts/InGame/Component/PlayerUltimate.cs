@@ -130,7 +130,7 @@ namespace InGame.Component
 
             //레이저: 결투자를 늦게 따라간다
             var target = FindTarget();
-            //2026/11/29 : 처음에는 결투자 자리에 정확히 시작한다 (플레이어 자리에서 끌려가며 시작하지 않는다)
+            //처음에는 결투자 자리에 정확히 시작한다 (플레이어 자리에서 끌려가며 시작하지 않는다)
             if (target != null && !_beamPlaced)
             {
                 _beamX = target.position.x;

@@ -7,7 +7,7 @@ using UnityEngine.UIElements;
 namespace Kit.Overlay
 {
     /// <summary>
-    /// 오버레이 창 틀 (2026/11/30): 제목 막대(끌어서 옮기기), 닫기 버튼, 오른쪽 아래 크기 조절 손잡이, 스크롤되는 내용.
+    /// 오버레이 창 틀: 제목 막대(끌어서 옮기기), 닫기 버튼, 오른쪽 아래 크기 조절 손잡이, 스크롤되는 내용.
     /// 위치, 크기, 열림은 PlayerPrefs에 창마다 저장해서 다음 플레이에도 그대로 연다. 화면 밖으로 사라지지 않게 늘 붙잡아 둔다.
     /// </summary>
     public sealed class OverlayWindow

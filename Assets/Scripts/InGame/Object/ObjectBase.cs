@@ -84,8 +84,8 @@ namespace InGame.Object
             //애니메이션과 이펙트는 에셋을 미리 받아두느라 비동기다
             AnimationPlayer = gameObject.AddComponent<AnimationPlayer>();
             await AnimationPlayer.Init(ObjectContext, objectData);
-            //레이어 프리팹: AnimationPlayer가 붙인 SpriteRenderer의 그림을 보고 따로 그릴 레이어를 띄운다. 레이어 프리팹이 없으면 아무것도 안 한다 (2026/12/02 킷 레이어 프리팹 · 프로그래머 확인 전)
-            gameObject.AddComponent<SpriteLayerFollower>().Init();
+            //AnimationPlayer가 붙인 SpriteRenderer의 그림을 보고 레이어 프리팹의 레이어를 따로 띄운다. 그래서 AnimationPlayer 다음에 붙인다
+            gameObject.AddComponent<SpriteLayerFollower>().Init(ObjectContext.Battle.SpriteLayers);
             EffectPlayer = gameObject.AddComponent<EffectPlayer>();
             await EffectPlayer.Init(InGameContext, ObjectContext, objectData);
             //카메라는 플레이어만 따라간다

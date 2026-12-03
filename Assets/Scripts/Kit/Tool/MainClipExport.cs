@@ -88,7 +88,7 @@ namespace Kit.Tool
             }
             if (jobs.Count == 0) return "메인 칸에 맞는 그림(hero- · foe-)이 없어요.";
 
-            //1-2) 레이어 프리팹: ‘프리팹’ 레이어가 있는 그림은 본체 / 레이어로 나눈다 (모든 그림 공통 — KitLayerExport) (2026/12/02 레이어 프리팹 이식)
+            //1-2) 레이어 프리팹: ‘프리팹’ 레이어가 있는 그림은 본체와 레이어로 나눈다 (모든 그림이 같이 쓰는 KitLayerExport)
             var splits = new Dictionary<string, KitLayerExport.Split>();
             var notes = new List<string>();
             foreach (var a in jobs.Select(j => j.a).Distinct())
@@ -181,7 +181,7 @@ namespace Kit.Tool
             }
             AssetDatabase.SaveAssets();
 
-            //4) 레이어 프리팹 (본체 PNG 를 가져온 뒤 — 같은 가져오기 설정으로 맞춘다. 프리팹 레이어가 없어진 그림은 컷 목록을 비운다)
+            //4) 레이어 프리팹은 본체와 같은 가져오기 설정으로 맞추므로 본체 PNG를 가져온 뒤에 만든다. 프리팹 레이어가 없어진 그림은 컷 목록을 비운다
             foreach (var a in jobs.Select(j => j.a).Distinct())
             {
                 splits.TryGetValue(a.Key, out var split);

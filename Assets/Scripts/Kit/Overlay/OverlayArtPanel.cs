@@ -9,7 +9,7 @@ using static Common.GameDefine;
 namespace Kit.Overlay
 {
     /// <summary>
-    /// 그림 작업 창 (2026/11/30): 킷 그림(PSD)과 게임을 잇는다.
+    /// 그림 작업 창: 킷 그림(PSD)과 게임을 잇는다.
     ///  · 압축 패턴 그림: 킷 그림 boss-compress-front / boss-compress-back의 상태와 게임 폴더(AddressableAssets/Boss/HiRes)의 상태를 보여 주고 내보낸다
     ///  · 자동 반영: 켜 두면 PSD를 포토샵 등에서 저장할 때마다(킷이 다시 읽으면) 1초 뒤 게임 폴더로 내보낸다 → 다음 압축 패턴부터 새 그림
     ///  · 도트 작업실: 킷 작업실(도트 편집기)을 게임 위에 열고 숨긴다(F10과 같다)

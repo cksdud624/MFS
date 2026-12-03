@@ -37,7 +37,7 @@ namespace InGame.Battle.Hazard
             public float TravelBeats = 4f;
             [Tooltip("이동 커브: 가로 = 시간(0 ~ 1), 세로 = 지나간 거리(0 ~ 1). 기울기가 가파르면 빠르고 완만하면 느리다. 끝이 (1, 1)이어야 화면 밖으로 다 나간다")]
             public AnimationCurve Curve = AnimationCurve.Linear(0f, 0f, 1f, 1f);
-            [Tooltip("화면 연출 그림 이름 (Fx/ScreenCuts/(이름)). 규칙과 둘 다 정하면 고화질 그림 대신 화면 연출로 재생한다. 비우면 고화질 그림 그대로 (2026/12/02 킷 화면 연출 · 프로그래머 확인 전)")]
+            [Tooltip("화면 연출 그림 이름 (Fx/ScreenCuts/(이름)). 규칙과 둘 다 정하면 고화질 그림 대신 화면 연출로 재생한다. 비우면 고화질 그림을 그대로 쓴다")]
             public string CutArt;
             [Tooltip("화면 연출 규칙 이름 (Fx/ScreenCuts/Rules/(이름))")]
             public string CutRule;

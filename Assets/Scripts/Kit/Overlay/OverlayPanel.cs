@@ -5,7 +5,7 @@ using UnityEngine.UIElements;
 namespace Kit.Overlay
 {
     /// <summary>
-    /// 작업 오버레이의 창 하나 (2026/11/30). 이 클래스를 상속해서 Overlay 폴더에 두면 오버레이가 저절로 찾아 위 막대에 버튼을 만든다.
+    /// 작업 오버레이의 창 하나. 이 클래스를 상속해서 Overlay 폴더에 두면 오버레이가 저절로 찾아 위 막대에 버튼을 만든다.
     /// 메인 코드는 이 클래스를 모른다(메인 → 킷 금지). 창은 메인이 열어 둔 연결 지점(이벤트 · 공개 함수 · 설정 에셋)만 쓴다.
     /// </summary>
     public abstract class OverlayPanel

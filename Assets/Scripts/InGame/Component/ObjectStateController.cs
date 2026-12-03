@@ -171,13 +171,12 @@ namespace InGame.Component
         private void OnDash()
         {
             if (_dashStack <= 0 || Time.time < _dashReadyTime) return;
-            //카운터 대시 캔슬 (플레이어만) (2026/12/02 되살림, 기획 결정):
-            // · 카운터로 제자리에 묶인 동안 대시를 누르면 카운터를 접고 대시로 나간다. 카운터 자세 · 남은 받아내기 · 둘레 타격은 없어지고
-            //   카운터 충전 · 재사용 대기는 이미 쓴 그대로 남는다 (판단이 틀린 대가로 대시 충전까지 쓴다)
-            // · 반격은 치는 순간까지는 끊을 수 없고, 후딜부터 대시로 끊을 수 있다. 끊는 순간 반격 무적은 풀린다 — 의도된 대가
-            //결투자 등 다른 오브젝트는 그대로: 카운터 묶임 · 반격 중에는 대시를 받지 않는다
+            //카운터 대시 캔슬은 플레이어만 한다. 결투자는 카운터로 묶인 동안과 반격 중에 대시를 받지 않는다.
+            //카운터로 묶인 동안 대시를 누르면 카운터를 접고 대시로 나간다. 카운터 자세, 남은 받아내기, 둘레 타격은 없어지고
+            //이미 쓴 카운터 충전과 재사용 대기는 돌려주지 않는다. 판단이 틀린 대가로 대시 충전까지 쓰게 한다
             bool player = _objectContext.Team == Team.Player;
             if (!player && _stateMachine.CurrentKey == FSMState.Action && _objectContext.ActionType == ActionType.Counter) return;
+            //반격은 치는 순간까지는 끊을 수 없고 후딜부터 끊을 수 있다. 끊으면 반격 중의 무적도 같이 풀리는 것이 그 대가다
             if (IsCounterAttacking && !(player && _objectContext.IsCounterAttackRecovering)) return;
             switch (_stateMachine.CurrentKey)
             {
@@ -286,7 +285,7 @@ namespace InGame.Component
         /// </summary>
         private void OnCounter()
         {
-            //결투자 리듬 프레이즈의 받기 마디 동안은 박마다 받아넘길 수 있게 스택 · 재사용 대기를 보지 않는다 (2026/11/28 리듬 프레이즈 설계)
+            //결투자 리듬 프레이즈의 받기 마디 동안은 박마다 받아넘길 수 있게 스택 · 재사용 대기를 보지 않는다
             bool rhythm = _objectContext.Team == Team.Player && _objectContext.Battle.Phrase.IsResponding;
             //반격이 없으면 받아내기만 하는 무적 구간이 되므로 대기에 들어가지 않는다
             if (!CanCounter || (!rhythm && _counterStack <= 0)) return;
@@ -423,7 +422,7 @@ namespace InGame.Component
             //근접 카운터인지 (받아낸 순간 상대 몸이 가까웠는지). 반격의 경직이 늘어난다
             _objectContext.SetNearCounter(GetCounterDistance() <= NearCounterDistance);
             //공격이 시작되면 방향이 잠기므로 반격을 걸기 전에 돌려둔다. 공격 판정 상자 쪽이 아니라 가장 가까운 적 몸 쪽으로 돈다.
-            //큰 베기(명세서 패턴)는 판정 상자 가운데가 몸 반대편에 있어서, 상자 쪽으로 돌면 적을 등지고 반격한다
+            //큰 베기(결투자 전투 패턴)는 판정 상자 가운데가 몸 반대편에 있어서, 상자 쪽으로 돌면 적을 등지고 반격한다
             _objectContext.SetDirection(GetNearestEnemySide(attackerSide));
             _objectContext.SetAttackCommands(_counterAttackCommands);
             _objectContext.SetActionType(ActionType.CounterAttack);
@@ -460,8 +459,8 @@ namespace InGame.Component
         }
 
         /// <summary>
-        /// 근접 카운터 거리 (2026/11/29): 받아낸 순간 내 몸과 가장 가까운 적 몸의 가장자리 사이 거리 (몸 상자끼리, 붙어 있으면 0).
-        /// 예전에는 공격 판정 상자 가운데까지 재서 큰 베기(명세서 패턴)는 바로 앞에서 받아내도 근접이 되지 않았다. 적을 못 찾으면 예전 방식
+        /// 근접 카운터 거리: 받아낸 순간 내 몸과 가장 가까운 적 몸의 가장자리 사이 거리 (몸 상자끼리, 붙어 있으면 0).
+        /// 공격 판정 상자 가운데까지 재면 큰 베기(결투자 전투 패턴)는 바로 앞에서 받아내도 근접이 되지 않는다. 적을 못 찾으면 판정 상자 가운데까지 잰다
         /// </summary>
         private float GetCounterDistance()
         {

@@ -36,7 +36,7 @@ namespace Kit.Tool
             var combo = Combo(e.keyCode, e.ctrlKey || e.commandKey, e.shiftKey, e.altKey);
             if (combo == null || !_lookup.TryGetValue(combo, out var id))
             {
-                //2026/12/02 : Ctrl + Space 가 따로 정해져 있지 않으면 Space(재생 · 누른 채 끌면 손)처럼 받는다 — 누른 채 끌면 확대 · 축소
+                //Ctrl + Space가 따로 정해져 있지 않으면 Space(재생, 누른 채 끌면 손)처럼 받는다. 누른 채 끌면 확대하고 축소한다
                 if (e.keyCode != KeyCode.Space || !(e.ctrlKey || e.commandKey)) return;
                 var plain = Combo(KeyCode.Space, false, e.shiftKey, e.altKey);
                 if (plain == null || !_lookup.TryGetValue(plain, out id) || id != "play") return;

@@ -5,7 +5,7 @@ using UnityEngine.UIElements;
 namespace Kit.Overlay
 {
     /// <summary>
-    /// 오버레이 창들이 같이 쓰는 UI 부품 (2026/11/30). 색 · 크기는 Styles/MfsOverlay.uss 한 곳에서 정한다.
+    /// 오버레이 창들이 같이 쓰는 UI 부품. 색 · 크기는 Styles/MfsOverlay.uss 한 곳에서 정한다.
     /// 규칙: 버튼 높이 30px 이상, 어두운 바탕 위 흰 글씨, 입력 칸은 #1C2333 바탕 · #7C8AA8 테두리 · 포커스 노란 테두리.
     /// </summary>
     public static class OverlayUi

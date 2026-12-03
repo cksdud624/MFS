@@ -36,7 +36,7 @@ namespace InGame.Component.Controller.Boss.Commands
             float waitUntil = strikeTime - (_totalBeats - _waitBeats) * BeatSeconds;
             boss.Battle.SetThreat(boss.transform, strikeTime, _kind);
             context.SetMovePhase(BossMovePhase.Windup, now, strikeTime, _kind);
-            //칠 방향은 예고를 시작하는 순간 굳힌다 (2026/11/28 피드백: 끝까지 플레이어를 따라 돌면 반대로 피해도 휙 돌아서 맞아 불합리하다)
+            //칠 방향은 예고를 시작하는 순간 굳힌다. 끝까지 플레이어를 따라 돌면 반대로 피해도 휙 돌아서 맞는다
             boss.FaceTarget();
             //뒤따르는 도약 · 내리꽂기가 갈 자리도 지금 굳힌다
             BossAirMotion.LockTarget(boss);

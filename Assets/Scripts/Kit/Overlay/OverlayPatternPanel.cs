@@ -8,7 +8,7 @@ using UnityEngine.UIElements;
 namespace Kit.Overlay
 {
     /// <summary>
-    /// 패턴 실행 창 (2026/11/30): 지금 보스의 패턴을 목록에서 골라 바로 실행하거나 반복하고, 페이즈를 넘기고, 게임 빠르기를 늦춘다.
+    /// 패턴 실행 창: 지금 보스의 패턴을 목록에서 골라 바로 실행하거나 반복하고, 페이즈를 넘기고, 게임 빠르기를 늦춘다.
     /// 메인의 연결 지점만 쓴다: ControllerBossAI.GetTestPatterns, RunTestPattern, SkipPhaseForTest, TestStateName, BattleToolLink.TimeScale.
     /// 빠르기는 오버레이를 닫거나 이 창을 닫으면 1로 돌아간다
     /// </summary>

@@ -8,7 +8,7 @@ namespace Common
         #region Beat
         //전투의 박자 (mori-kit 결투의 박 시계). 박을 세는 것은 BattleContext.Beat이고, 여기에는 바뀌지 않는 값만 둔다
         //테이블로 차후 관리해야하는 부분
-        //전투의 템포. 2026/11/26 회의에서 테스트 기준으로 정한 값이다
+        //전투의 템포(분당 박 수). 보스 패턴의 박 길이와 플레이어의 정박 판정이 모두 이 값을 기준으로 한다
         public const float BattleBpm = 170f;
         //한 박의 길이(초)
         public const float BeatSeconds = 60f / BattleBpm;
@@ -61,6 +61,15 @@ namespace Common
         public const float BattleSfxMasterVolume = 0.8f;
         #endregion
 
+        #region Screen Cut
+        //화면 연출이 재생하는 동안 흐를 수 있는 최대 거리(화면 폭 비율). 그림 캔버스(110F)가 화면(100F)보다 양쪽으로 5%씩 넓어서 그 안에서만 흐른다
+        public const float ScreenCutMaxDrift = 0.1f;
+        //압축 패턴의 보이지 않는 운반체가 화면 밖 이만큼(칸) 더 먼 곳에서 출발하고 도착한다. 들어옴 여유가 0이어도 시작하자마자 화면 안으로 보지 않게 한다
+        public const float BossScreenCutPathMargin = 1f;
+        //압축 패턴 그림이 지나가는 최소 시간(초). 0으로 나누지 않게 한다
+        public const float BossSweepMinDuration = 0.05f;
+        #endregion
+
         #region Battle Stage Color
         //전투 화면 연출의 색 약속 (mori-kit StageLook). 화면 이펙트(고리, 불꽃)와 글자, 표식이 같은 뜻에 같은 색을 쓴다
         public static readonly Color StageColorAttack = new(0.25f, 0.88f, 1f);
@@ -72,6 +81,56 @@ namespace Common
         public static readonly Color StageColorGold = new(1f, 0.82f, 0.3f);
         public static readonly Color StageColorSoft = new(0.82f, 0.85f, 0.92f);
         public static readonly Color StageColorMagenta = new(1f, 0.32f, 0.86f);
+        #endregion
+
+        #region Battle Stage View
+        //전투 화면 판(BattleStageView) 프리팹. AssetPathUI 아래에 있다. 에디터 메뉴 UI > Build Battle Stage View가 만든다
+        public const string UIBattleStageView = "BattleStageView";
+        //판의 기준 해상도. 표식과 불꽃의 크기(px)를 이 화면에서 정했으므로 다른 UI(1920 × 1080)와 따로 둔다
+        public static readonly Vector2 BattleStageReferenceResolution = new(1600f, 900f);
+        //작업 도구가 판을 텍스처에 그리게 할 때 쓰는 전용 카메라의 자리. 게임 카메라의 화면에 들어오지 않게 멀리 둔다
+        public static readonly Vector3 BattleStageToolCameraPosition = new(0f, -10000f, 0f);
+
+        //글자 알림: 떠 있는 시간(초), 떠오르는 높이(px), 처음에 튀어나왔다 줄어드는 시간(초)과 그때의 크기 배율
+        public const float StagePopDuration = 0.8f;
+        public const float StagePopRise = 40f;
+        public const float StagePopPunchDuration = 0.1f;
+        public const float StagePopPunchScale = 1.6f;
+
+        //큰 알림: 나타나는 시간, 사라지는 시간(초), 처음에 가로로 늘었다 줄어드는 시간(초)과 그때의 가로 배율
+        public const float StageBannerFadeInDuration = 0.2f;
+        public const float StageBannerFadeOutDuration = 0.5f;
+        public const float StageBannerStretchDuration = 0.25f;
+        public const float StageBannerStretchScale = 1.5f;
+        //큰 알림의 색. 보통은 금빛 줄, 경고(맵 패턴 등)는 붉은 바탕에 주황 줄이다
+        public static readonly Color StageBannerLineColor = new Color32(252, 213, 53, 255);
+        public static readonly Color StageBannerBackColor = new(5f / 255f, 6f / 255f, 10f / 255f, 0.72f);
+        public static readonly Color StageBannerTitleColor = Color.white;
+        public static readonly Color StageBannerWarnLineColor = new Color32(255, 106, 42, 255);
+        public static readonly Color StageBannerWarnBackColor = new(40f / 255f, 6f / 255f, 4f / 255f, 0.78f);
+        public static readonly Color StageBannerWarnTitleColor = new Color32(255, 178, 122, 255);
+
+        //맞을 때 화면 가장자리: 초당 옅어지는 양, 붉은 띠의 두께(화면 짧은 변 비율), 띠를 나눠 그리는 겹 수와 가장 바깥 겹의 진하기
+        public const float StageHurtFadeSpeed = 1.6f;
+        public const float StageHurtBandRatio = 0.12f;
+        public const int StageHurtBandSteps = 6;
+        public const float StageHurtBandAlpha = 0.22f;
+
+        //콤보 숫자: 맞힐 때 커졌다가 초당 줄어드는 양과 가장 클 때의 늘어나는 비율
+        public const float StageComboPopDecay = 4f;
+        public const float StageComboPopScale = 0.35f;
+        //체력 칸 채움 색: 절반 넘게, 4분의 1 넘게, 그 아래
+        public static readonly Color StageHpHighColor = new(0.2f, 0.85f, 0.55f);
+        public static readonly Color StageHpMidColor = new(1f, 0.75f, 0.2f);
+        public static readonly Color StageHpLowColor = new(1f, 0.3f, 0.35f);
+        //충전 줄: 쓸 수 없는 줄의 진하기, 차오른 순간 줄 바탕의 금빛과 그 진하기, 줄이 커지는 비율, 게이지 색
+        public const float StageCooldownDimAlpha = 0.6f;
+        public static readonly Color StageCooldownFlashColor = new(1f, 0.84f, 0.21f, 0.32f);
+        public const float StageCooldownFlashScale = 0.07f;
+        public static readonly Color StageCooldownFillColor = new(0.988f, 0.835f, 0.208f);
+        //궁극기를 쓸 수 있는 동안 게이지가 은은하게 빛나는 세기(가운데 값과 흔들림 폭)와 빠르기
+        public const float StageUltGlowBase = 0.25f;
+        public const float StageUltGlowSpeed = 6f;
         #endregion
 
         #region Screen
@@ -96,6 +155,8 @@ namespace Common
         public const float CameraFollowHeight = 8.2f;
         //카메라가 플레이어를 따라잡는 데 걸리는 시간(초). 0이면 딱 붙어서 움직이고, 클수록 늦게 따라온다
         public const float CameraFollowSmoothTime = 0.15f;
+        //원근 카메라의 보이는 영역을 잴 때 쓰는 게임 평면까지의 최소 거리. 카메라가 평면에 붙어도 영역이 0이 되지 않게 한다
+        public const float CameraMinViewDistance = 0.1f;
         #endregion
     }
 }

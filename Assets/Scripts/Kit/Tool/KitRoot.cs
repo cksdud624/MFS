@@ -55,13 +55,13 @@ namespace Kit.Tool
             set => UnityEditor.EditorPrefs.SetBool(PrefBlock, value);
         }
 
-        //───────── 게임 입력 막기 ─────────
+        //게임 입력 막기
         //킷이 꺼 둔 게임의 InputAction. 킷을 숨기거나 닫을 때 다시 켠다
         private readonly List<InputAction> _paused = new();
         //끄지 않고 남겨 둘 UI 입력. 매 프레임 다시 모은다
         private readonly HashSet<InputAction> _uiActions = new();
 
-        //───────── 마우스 · 숨기기 ─────────
+        //마우스 · 숨기기
         /// <summary>킷이 보이는 중인지. F10으로 숨기면 게임을 그대로 플레이한다 (마우스와 입력도 게임에게 간다).</summary>
         public bool Visible { get; private set; } = true;
 

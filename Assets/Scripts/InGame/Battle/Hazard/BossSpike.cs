@@ -97,7 +97,7 @@ namespace InGame.Battle.Hazard
                 var attackerSide = _owner.ResolveAttackerSide(center, other.bounds.center);
                 target.SetIncomingAttacker(center);
                 var result = target.RequestDamage(attackerSide, new AttackHit(AttackType.Machine, _power, BossSpikeStagger, false));
-                //2026/11/29 : 대시 · 무적으로 흘려보낸 스텝은 맞힌 것으로 치지 않는다 (기둥이 남아 있는 동안 무적이 풀리면 그때 맞는다)
+                //대시 · 무적으로 흘려보낸 스텝은 맞힌 것으로 치지 않는다 (기둥이 남아 있는 동안 무적이 풀리면 그때 맞는다)
                 if (result == DamageResult.Ignored) continue;
                 _hit = true;
                 _owner.NotifyAttackLanded(target, result, other.bounds.center);

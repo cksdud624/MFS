@@ -8,7 +8,7 @@
 .mb--danger:hover { background-color: #3A1219; }
 .mb--ghost { background-color: rgba(0,0,0,0); border-color: rgba(0,0,0,0); color: #B7BDC6; }
 .mb--ghost:hover { background-color: #2B3139; color: #EAECEF; }
-/* ───────── 확인 창 ───────── */
+/* 확인 창 */
 .dg-dim { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background-color: rgba(0,0,0,0.62); align-items: center; justify-content: center; }
 .dg-box { width: 440px; max-width: 92%; background-color: #1E2329; border-width: 1px; border-color: #3B4350; border-radius: 16px; padding: 24px 26px 20px 26px; scale: 0.96 0.96; opacity: 0; transition: scale 0.18s ease-out, opacity 0.18s ease-out; }
 .dg-box--in { scale: 1 1; opacity: 1; }

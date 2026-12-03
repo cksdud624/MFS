@@ -23,7 +23,7 @@ namespace InGame.Battle.Beat
         public float ResponseStart { get; private set; }
         public float CellSeconds { get; private set; }
         public Result[] Results { get; private set; } = new Result[0];
-        /// <summary>받기 동안 카운터 스택 · 재사용 대기를 풀지 (리듬 프레이즈만. 명세서 패턴의 박 막대는 기존 카운터 규칙 그대로)</summary>
+        /// <summary>받기 동안 카운터 스택 · 재사용 대기를 풀지 (리듬 프레이즈만. 결투자 전투 패턴의 박 막대는 기존 카운터 규칙 그대로)</summary>
         public bool RhythmCounter { get; private set; }
         public float ResponseEnd => ResponseStart + Notes.Length * CellSeconds;
         /// <summary>받기 마디 동안인지 (앞뒤로 칸 하나 여유). 플레이어 카운터가 스택 · 재사용 대기 없이 들어간다</summary>

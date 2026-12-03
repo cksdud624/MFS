@@ -45,7 +45,7 @@ namespace InGame.Battle.Feel
 
             //전투 빠르기 위에 히트스톱 · 연출 카드의 느려짐을 곱한다
             float timeScale = BattleTimeScale * (_hitStopRemain > 0f ? HitStopTimeScale : 1f);
-            var fx = InGame.Fx.FxPlayer.Main;
+            var fx = _battle.Fx;
             if (fx != null) timeScale *= Mathf.Clamp01(fx.Screen.timeScale);
             //작업 도구가 멈추거나 느리게 한 만큼 더 곱한다
             timeScale *= BattleToolLink.TimeScale;
@@ -108,7 +108,7 @@ namespace InGame.Battle.Feel
         private Vector2 GetShakePixels()
         {
             Vector2 pixels = _shake > ShakeMinPixels ? new Vector2(Random.Range(-_shake, _shake), Random.Range(-_shake, _shake)) : Vector2.zero;
-            var fx = InGame.Fx.FxPlayer.Main;
+            var fx = _battle.Fx;
             if (fx != null) pixels += fx.Screen.shake;
             return pixels;
         }

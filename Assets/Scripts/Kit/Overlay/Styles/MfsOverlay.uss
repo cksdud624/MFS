@@ -1,4 +1,4 @@
-/* MFS 작업 오버레이 (2026/11/30). 어두운 바탕 + 흰 글씨, 버튼 30px 이상, 입력 칸 #1C2333 · #7C8AA8 · 포커스 노랑 */
+/* MFS 작업 오버레이. 어두운 바탕 + 흰 글씨, 버튼 30px 이상, 입력 칸 #1C2333 · #7C8AA8 · 포커스 노랑 */
 .mo-root { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
 .mo-layer { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
 
@@ -58,7 +58,7 @@
 .mo-field:focus > .unity-base-text-field__input { border-color: #FCD535; background-color: #232C40; }
 .mo-field--multi > .unity-base-text-field__input { min-height: 96px; white-space: normal; -unity-text-align: upper-left; }
 
-/* 2단계 · 3단계 부품 (2026/11/30) */
+/* 창 안의 부품 (글, 작은 버튼, 고르기, 슬라이더, 곡선, 패턴 줄) */
 .mo-text--quiet { color: #AEB7C8; }
 .mo-btn--small { min-width: 32px; padding: 2px 6px; margin: 0 0 0 4px; }
 .mo-wrap-row { flex-direction: row; flex-wrap: wrap; align-items: center; margin: 2px -4px; }

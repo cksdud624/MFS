@@ -7,7 +7,7 @@ namespace InGame.Component.Controller.Boss.Commands
 {
     /// <summary>
     /// Dive : 떠 있는 자리에서 플레이어 발밑으로 내리꽂혀 정한 박 길이 뒤에 착지한다 (mori-kit 공중 내려찍기).
-    /// 내리꽂을 자리(플레이어 자리, 시작 자리에서 BossLeapMaxDistance까지)는 시작하는 순간 정하고 따라가지 않는다 (2026/11/28 피드백). 세로는 점점 빨라진다.
+    /// 내리꽂을 자리(플레이어 자리, 시작 자리에서 BossLeapMaxDistance까지)는 시작하는 순간 정하고 따라가지 않는다 (끝까지 따라오면 피할 수 없다). 세로는 점점 빨라진다.
     /// 땅에 닿으면 끝난다. 앞에 Hover를 두고, 다음 줄에 Attack을 두면 착지하며 내려찍는다.
     /// Param1 = 내리꽂는 시간(박)
     /// </summary>

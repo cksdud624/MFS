@@ -61,7 +61,7 @@ namespace InGame.Component.Controller.Boss.Commands
             { "Overdrive", () => new BossOverdriveCommand() },
             //리듬 프레이즈 (부르기 마디 + 받기 마디, 박에 맞춘 카운터로 받아넘기기)
             { "Phrase", () => new BossPhraseCommand() },
-            //보스 전투 패턴 명세서 (2026/11/28): 1페이즈 P1-01 ~ P1-06, 2페이즈 P2-03 (P2-01 잔상은 베기 패턴 안, P2-02는 표의 조합)
+            //결투자 전투 패턴: 1페이즈 P1-01 ~ P1-06, 2페이즈 P2-03 (P2-01 잔상은 베기 패턴 안, P2-02는 표의 조합)
             { "ChargeSlash", () => new BossChargeSlashCommand() },
             { "QuadSlash", () => new BossQuadSlashCommand() },
             { "SlideSlash", () => new BossSlideSlashCommand() },

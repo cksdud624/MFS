@@ -79,7 +79,7 @@ namespace Kit.Tool
             return ExpandedCuts(a, fps).Select(i => a.Frames[i]).ToArray();
         }
 
-        /// <summary>펼친 순서대로 몇 번째 컷인지 (작업실 미리보기와 레이어 프리팹이 본체 장 ↔ 컷을 맞출 때 쓴다). 그림이 없으면 null (2026/12/02 레이어 프리팹 이식)</summary>
+        /// <summary>펼친 순서대로 몇 번째 컷인지 돌려준다. 작업실 미리보기와 레이어 프리팹이 본체 장과 컷을 맞출 때 쓴다. 그림이 없으면 null이다.</summary>
         public static int[] ExpandedCuts(string key, float fps)
         {
             var a = ArtLib.Get(key);
@@ -106,7 +106,7 @@ namespace Kit.Tool
                     File.Delete(old);
                     if (File.Exists(old + ".meta")) File.Delete(old + ".meta");
                 }
-                //‘프리팹’ 레이어가 있으면 본체에서 뺀다 (KitLayerExport) (2026/12/02 레이어 프리팹 이식)
+                //‘프리팹’ 레이어가 있으면 본체에서 뺀다 (KitLayerExport)
                 KitLayerExport.Split split = null;
                 try { split = KitLayerExport.SplitLayers(key); }
                 catch (System.Exception e) { notes.Add($"{key}: 레이어를 나누지 못함({e.Message})"); }
@@ -132,7 +132,7 @@ namespace Kit.Tool
                 done++;
             }
             AssetDatabase.Refresh();
-            //레이어 프리팹 (본체 PNG 를 가져온 뒤 — 같은 가져오기 설정으로 맞춘다)
+            //레이어 프리팹은 본체 PNG를 가져온 뒤에 만든다. 본체와 같은 가져오기 설정으로 맞추기 때문이다
             foreach (var w in written)
             {
                 try { var n = KitLayerExport.Apply(w.key, w.split, w.pngs, w.cuts); if (n.Length > 0) notes.Add(n); }

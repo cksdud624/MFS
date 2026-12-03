@@ -5,7 +5,7 @@ using UnityEngine.UIElements;
 namespace Kit.Tool
 {
     /// <summary>
-    /// 작업실 미리보기 칸에 실제 전투 화면을 그린다 (2026/11/30).
+    /// 작업실 미리보기 칸에 실제 전투 화면을 그린다.
     ///  · 메인 카메라(Camera.main) → 화면 크기 렌더 텍스처 (칸에는 비율을 지켜 줄여 넣는다)
     ///  · 게임 화면 정보(체력, 결투자 바, 배너, 콤보, 대쉬 행 = BattleStageView)와 IMGUI 표시(박 점, 궁극기, 신호, 번쩍임)도
     ///    각자 텍스처(PanelTarget, GuiTarget)에 받아 카메라 그림 위에 겹친다. 둘 다 따로 켜고 끈다.
@@ -23,6 +23,8 @@ namespace Kit.Tool
         private const int MaxTextureSize = 8192;
         //화면을 대신 지우는 빈 카메라의 깊이. 다른 카메라보다 먼저 그려서 게임 카메라를 가리지 않는다
         private const float BackdropDepth = -100f;
+        //게임 창 크기를 모를 때 쓰는 비율 (폭 ÷ 높이)
+        private const float FallbackAspect = 16f / 9f;
         //칸과 화면의 남는 곳에 까는 바탕색
         private static readonly Color Back = new(0.02f, 0.024f, 0.04f, 1f);
 
@@ -61,12 +63,12 @@ namespace Kit.Tool
         /// <summary>게임 IMGUI 표시(박 점, 궁극기, 신호 원, 글자, 번쩍임) 보이기</summary>
         public bool ShowGui { get; private set; }
         /// <summary>
-        /// 화면 비율 시험: 0이면 실제 게임 창 비율, 아니면 이 비율(폭 ÷ 높이)로 그린다. 미리보기 칸과 F4에서만 바뀌고 게임 창은 그대로다.
-        /// 카메라 비율도 같이 바뀌어서 그 비율의 모니터에서처럼 보인다
+        /// 화면 비율 시험에 쓰는 비율(폭 ÷ 높이)이다. 0이면 실제 게임 창 비율로 그린다. 미리보기 칸과 F4에서만 바뀌고 게임 창은 그대로다.
+        /// 카메라 비율도 같이 바뀌어서 그 비율의 모니터에서처럼 보인다.
         /// </summary>
         public static float TestAspect { get; set; }
         /// <summary>지금 칸에 그리는 비율 (폭 ÷ 높이)</summary>
-        public static float ShownAspect => TestAspect > 0f ? TestAspect : Screen.height > 0 ? (float)Screen.width / Screen.height : 16f / 9f;
+        public static float ShownAspect => TestAspect > 0f ? TestAspect : Screen.height > 0 ? (float)Screen.width / Screen.height : FallbackAspect;
         #endregion
 
         #region Init
